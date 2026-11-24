@@ -6,6 +6,8 @@ dev-dist/
 release/
 # 重建时的临时备份目录（如 dist_bak_*），非源码、不应提交
 dist_bak*/
+# 旧构建验证副本，非源码
+dist-tmp/
 
 # 依赖
 node_modules/

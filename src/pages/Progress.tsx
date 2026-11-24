@@ -16,6 +16,7 @@ import { moduleThemeVars } from '../utils/theme'
 import ConfirmDialog from '../components/ConfirmDialog'
 import BackupPanel from '../components/BackupPanel'
 import ProfileCard from '../components/ProfileCard'
+import WeeklyReport from '../components/WeeklyReport'
 import { useIsParent } from '../hooks/useViewMode'
 
 // 学习进度：每模块一栏带进度条（Starlight 两册各一栏 + 语文 / 英语3A / 两个绘本），
@@ -150,6 +151,9 @@ export default function Progress() {
       {/* ⚠️ 数据备份 + 重置只给家长模式。
           孩子模式下这两块整段不渲染 —— 不是「藏起来」，是根本不在 DOM 里
           （藏起来仍能被点到、被 Tab 聚焦）。孩子不该看到「清空全部进度」这种按钮。 */}
+      {/* 家长周报：只在家长模式渲染；孩子看到的仍是自己的成长记录，不是数据表。 */}
+      {isParent && <WeeklyReport />}
+
       {isParent && (
         <>
           {/* 数据备份：放在「重置」上方且同屏可见 —— 这里正是最容易手滑的地方，

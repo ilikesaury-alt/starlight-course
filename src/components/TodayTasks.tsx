@@ -135,7 +135,7 @@ export default function TodayTasks() {
       title:
         reviewTarget > 0
           ? `复习 ${reviewTarget} 个单词`
-          : '今天没有到期的单词',
+          : '今天没有到期 · 自由复习 →',
       doneLabel: '复习完成',
       to: '/smart',
       // 没有到期卡时「复习」这件事本身是完成了的（无事可做 = 做完）
@@ -174,6 +174,12 @@ export default function TodayTasks() {
   // 曾经因此让新用户一打开就看到 2/3 和「都完成啦」。
   const doneCount = items.filter((i) => i.done).length
   const allDone = doneCount === items.length
+  // 第一个「真正可做」的未完成项 = 今天的主行动。
+  // 没有到期卡时复习只是自由练习，不该抢走主视觉 —— 让「学新课」上位。
+  // 只加 class，不改行数、顺序和文案锚点。
+  const primaryKey =
+    items.find((i) => !i.done && (i.key !== 'review' || reviewTarget > 0))?.key ??
+    items.find((i) => !i.done)?.key
 
   return (
     <div className="today-card">
@@ -196,7 +202,11 @@ export default function TodayTasks() {
         <Link
           key={it.key}
           to={it.to}
-          className={'today-row' + (it.done ? ' is-done' : '')}
+          className={
+            'today-row' +
+            (it.done ? ' is-done' : '') +
+            (it.key === primaryKey ? ' wb-primary' : '')
+          }
           aria-label={it.done ? `${it.doneLabel}：${it.title}` : it.title}
         >
           <span className="today-emoji" aria-hidden="true">

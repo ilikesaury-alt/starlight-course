@@ -28,6 +28,7 @@ import { useCourseStore } from '@/store/useCourseStore'
 import type { ModuleId } from '@/data/modules'
 import StarlightLevelSwitch from './StarlightLevelSwitch'
 import { useHomeLevel } from '@/hooks/useHomeLevel'
+import { useNextLesson } from '@/hooks/useNextLesson'
 import { STARLIGHT_LEVELS, levelOfUnitSlug, type StarlightLevel } from '@/data/starlightSeries'
 
 export default function CourseEntries() {
@@ -39,6 +40,13 @@ export default function CourseEntries() {
   const [level, changeLevel] = useHomeLevel()
   const meta = STARLIGHT_LEVELS[level]
   const readingPath = level === 'starlight1' ? '/reading1' : '/reading'
+
+  // 「继续学」精确到下一课。链接仍指目录页（e2e 钉死 href），文字给方向感。
+  const slNext = useNextLesson(level)
+  const cnNext = useNextLesson('chinese')
+  const enNext = useNextLesson('eng3a')
+  const continueLabel = (next?: { label: string }) =>
+    next ? `继续学 · ${next.label} →` : '继续学 ›'
 
   const pct = (done: number, total?: number) =>
     total && total > 0 ? Math.round((done / total) * 100) : undefined
@@ -130,7 +138,7 @@ export default function CourseEntries() {
                 </div>
                 <div className="hall-card-foot">
                   <Due id={level} />
-                  <span className="hall-card-go">继续学 ›</span>
+                  <span className="hall-card-go">{continueLabel(slNext)}</span>
                 </div>
               </div>
               <Ring percent={badges[level]?.percent} tone="amber" />
@@ -143,7 +151,7 @@ export default function CourseEntries() {
                 <div className="cn-home-sub">人教版 · 8 单元 · 古诗词 / 课文 / 生字</div>
                 <div className="hall-card-foot">
                   <Due id="chinese" />
-                  <span className="hall-card-go">继续学 ›</span>
+                  <span className="hall-card-go">{continueLabel(cnNext)}</span>
                 </div>
               </div>
               <Ring percent={badges.chinese?.percent} tone="rose" />
@@ -158,7 +166,7 @@ export default function CourseEntries() {
                 </div>
                 <div className="hall-card-foot">
                   <Due id="eng3a" />
-                  <span className="hall-card-go">继续学 ›</span>
+                  <span className="hall-card-go">{continueLabel(enNext)}</span>
                 </div>
               </div>
               <Ring percent={badges.eng3a?.percent} tone="blue" />

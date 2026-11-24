@@ -239,6 +239,17 @@ npm run electron:build  # 打包 Windows NSIS 安装包（产物在 release/）
 - 三项全完成才出收束文案「🎉 今天的任务都完成啦」—— **孩子需要「做完了」这个终点**，否则清单永远做不完
 - 想自由挑内容仍可走下面的「课程入口」宫格，一个都没少
 
+## 工作台地基（store v11，2026-11-20）
+
+**多年级工作台的第一层结构**，只加字段/注册表，不改既有语义：
+
+- `profile.grade`（`data/grades.ts`）：年级是孩子身份属性，默认 `g3`；`normalizeProfile` 逐字段兜底，`updateProfile` 可改。
+- `activityLog`（`data/activityLog.ts`）：按 `dayStamp()` 聚合的 `{reviews, lessons, readings, practice, stars}`，**只为家长周报服务，不做连击/热力图**。写入统一走 store 的 `recordReview / markLessonDone / markChineseDone / markEng3aDone / markReadingToday / addStars`，组件零直写；`resetAll` 清空。v10→v11 由 `migrate` 补字段，`onRehydrateStorage` 用 `normalizeActivityLog` 做同版本残缺兜底（坏值整块回退为空）。
+- `data/subjects.ts`：工作台学科入口注册表（零教材 import），按年级展开；与 `modules.ts` 的 SRS 筛选职责分开——数学/读词不进 `MODULE_LIST`。
+- `data/workbenchNext.ts` + `hooks/useNextLesson.ts`：首页卡片的「继续学 · 第 N 课」精确标签（异步取数，链接与 href 契约不变）。
+- `data/weeklyReport.ts` + `components/WeeklyReport.tsx`：家长周报，最近 7 天事实清单（学习天数/复习/新课/阅读/练习），可打印；**只在家长模式渲染**，孩子模式连 DOM 都没有。`tests/progress.spec.ts` 钉死。
+- `styles/_workbench.scss`：最后加载，只作用在 `.home--workbench` / `.wb-*` / `.wr-*`。今日清单第一个「可做」的未完成项加 `.wb-primary`（无到期复习时让位给新课），进度环 0% 也画可见轨道。**三行结构、顺序、文案锚点一律不动**（`tests/home.spec.ts` 钉死）。
+
 ## 孩子 / 家长模式（`data/viewMode.ts` + `hooks/useViewMode.ts`）
 
 产品口径（2026-11-16 Lichun 定，**C 方案：完全分开的入口，家长模式藏在角落**）。此前孩子和家长看同一套界面 —— 「重置全部数据」「导出备份」「改档案」就摆在孩子点得到的地方。
@@ -320,6 +331,7 @@ src/
 ```
 
 ## Common Pitfalls
+- **用户自有版权 PDF 不入库**：教材/绘本原件统一放在仓库外 `H:/Work/Projects/Personal/starlight-private-books/`，`src/data` 只留文字数据与图库；脚本不要依赖 `src/data/**/*.pdf` 路径（已全部移走）。
 - **PWA caching**: Service Worker may cache old versions; use `skipWaiting: true` config
 - **Speech errors**: speechSynthesis throws async errors that can crash React 18; global handlers prevent this
 - **GitHub Pages**: HashRouter required; direct URL routing won't work without server config

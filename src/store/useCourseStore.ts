@@ -10,6 +10,14 @@ import {
   dayStamp,
 } from '../data/srs'
 import { MODULE_LIST, type ModuleId } from '../data/modules'
+import {
+  type ActivityLog,
+  type ActivityKind,
+  normalizeActivityLog,
+  touchActivity,
+  addStarsToActivity,
+} from '../data/activityLog'
+import { DEFAULT_GRADE, normalizeGrade, type GradeId } from '../data/grades'
 import { modules as starlightModules, type Word } from '../data/starlight'
 import type { SentenceFrame } from '../data/sentenceFrame'
 import { frameCardKey } from '../data/sentenceFrame'
@@ -54,13 +62,15 @@ export interface Profile {
   name: string
   /** 头像 emoji（不用图片文件：零资源、任意缩放不糊、孩子自己挑一个） */
   avatar: string
+  /** 当前年级（v11）：内容随年级扩展，年级是孩子的身份属性而非视图偏好 */
+  grade: GradeId
   /** 建立档案的日期戳（dayStamp），将来算「学龄」用 */
   createdAt: number
 }
 
 /** 未设置昵称时的默认档案 */
 export function defaultProfile(): Profile {
-  return { id: 'main', name: '', avatar: '🐣', createdAt: dayStamp() }
+  return { id: 'main', name: '', avatar: '🐣', grade: DEFAULT_GRADE, createdAt: dayStamp() }
 }
 
 /**
@@ -81,6 +91,7 @@ export function normalizeProfile(raw: unknown): Profile {
       typeof p.avatar === 'string' && PROFILE_AVATARS.includes(p.avatar)
         ? p.avatar
         : defaultProfile().avatar,
+    grade: normalizeGrade(p.grade),
     createdAt: typeof p.createdAt === 'number' ? p.createdAt : dayStamp(),
   }
 }
@@ -92,6 +103,8 @@ interface CourseStore {
   // 状态
   /** 孩子档案。永不为空 —— 未设置昵称时 name 为空串（见 defaultProfile） */
   profile: Profile
+  /** 按日活动日志（v11）：家长周报的数据源，只按天聚合，不做连击/热力图 */
+  activityLog: ActivityLog
   wrongWords: WrongWord[]
   totalStars: number
   completedPreviews: string[]
@@ -153,6 +166,8 @@ interface CourseStore {
   removeWrongWord: (en: string, module?: ModuleId) => void
   clearWrongWords: () => void
   addStars: (n: number) => void
+  /** 统一活动埋点入口；组件不直接写 activityLog */
+  recordActivity: (kind: ActivityKind, key?: string) => void
   markPreviewDone: (slug: string, lessonIds?: number[]) => void
   /** 标记 Starlight 某课的课级完成(闯关全对自动触发 / 手动按钮触发)。
    *  该单元全部课时完成时自动同步单元级完成标记。
@@ -221,6 +236,7 @@ export const useCourseStore = create<CourseStore>()(
   persist(
     (set, get) => ({
       profile: defaultProfile(),
+      activityLog: {},
       wrongWords: [],
       totalStars: 0,
       completedPreviews: [],
@@ -256,7 +272,14 @@ export const useCourseStore = create<CourseStore>()(
 
       clearWrongWords: () => set({ wrongWords: [] }),
 
-      addStars: (n) => set((s) => ({ totalStars: s.totalStars + n })),
+      addStars: (n) =>
+        set((s) => ({
+          totalStars: s.totalStars + n,
+          activityLog: addStarsToActivity(s.activityLog, n),
+        })),
+
+      recordActivity: (kind, key) =>
+        set((s) => ({ activityLog: touchActivity(s.activityLog, kind, key) })),
 
       markPreviewDone: (slug, lessonIds) =>
         set((s) => {
@@ -277,9 +300,10 @@ export const useCourseStore = create<CourseStore>()(
           }
           // 手动「标记单元完成」同样算今天学了一节
           const lessonDoneOn = dayStamp()
+          const activityLog = touchActivity(s.activityLog, 'lesson', `starlight:${slug}`)
           return changed
-            ? { completedPreviews, lessonCompleted: { ...s.lessonCompleted, [slug]: merged }, lessonDoneOn }
-            : { completedPreviews, lessonDoneOn }
+            ? { completedPreviews, lessonCompleted: { ...s.lessonCompleted, [slug]: merged }, lessonDoneOn, activityLog }
+            : { completedPreviews, lessonDoneOn, activityLog }
         }),
 
       markLessonDone: (unitId, lessonId, totalLessons) =>
@@ -287,7 +311,8 @@ export const useCourseStore = create<CourseStore>()(
           // 今日戳无论这节课是否已学过都要刷（重做旧课也算「今天学了一节」）
           const today = dayStamp()
           const prev = s.lessonCompleted[unitId] ?? []
-          if (prev.includes(lessonId)) return { lessonDoneOn: today }
+          const activityLog = touchActivity(s.activityLog, 'lesson', `starlight:${unitId}-${lessonId}`, today)
+          if (prev.includes(lessonId)) return { lessonDoneOn: today, activityLog }
           const next = { ...s.lessonCompleted, [unitId]: [...prev, lessonId] }
           // 全部课时完成后自动同步单元级完成标记(保持 completedPreviews 语义不变)
           const total = totalLessons ?? lessonsOf(unitId).length
@@ -296,7 +321,7 @@ export const useCourseStore = create<CourseStore>()(
             allDone && !s.completedPreviews.includes(unitId)
               ? [...s.completedPreviews, unitId]
               : s.completedPreviews
-          return { lessonCompleted: next, completedPreviews, lessonDoneOn: today }
+          return { lessonCompleted: next, completedPreviews, lessonDoneOn: today, activityLog }
         }),
 
       markQuizDone: (slug) =>
@@ -354,6 +379,7 @@ export const useCourseStore = create<CourseStore>()(
             ? s.completedChinese
             : [...s.completedChinese, slug],
           lessonDoneOn: dayStamp(),
+          activityLog: touchActivity(s.activityLog, 'lesson', `chinese:${slug}`),
         })),
 
       markEng3aDone: (slug) =>
@@ -362,11 +388,20 @@ export const useCourseStore = create<CourseStore>()(
             ? s.completedEng3a
             : [...s.completedEng3a, slug],
           lessonDoneOn: dayStamp(),
+          activityLog: touchActivity(s.activityLog, 'lesson', `eng3a:${slug}`),
         })),
 
       // 每日节律：只记「今天做过」，故直接刷成今天的戳（见字段注释）
-      markLessonToday: () => set({ lessonDoneOn: dayStamp() }),
-      markReadingToday: () => set({ readingDoneOn: dayStamp() }),
+      markLessonToday: () =>
+        set((s) => ({
+          lessonDoneOn: dayStamp(),
+          activityLog: touchActivity(s.activityLog, 'lesson', `lesson:${dayStamp()}`),
+        })),
+      markReadingToday: () =>
+        set((s) => ({
+          readingDoneOn: dayStamp(),
+          activityLog: touchActivity(s.activityLog, 'reading', `reading:${dayStamp()}`),
+        })),
 
       updateProfile: (patch) =>
         set((s) => ({
@@ -377,6 +412,7 @@ export const useCourseStore = create<CourseStore>()(
             ...patch,
             name: patch.name !== undefined ? patch.name.trim().slice(0, 12) : s.profile.name,
             avatar: patch.avatar !== undefined ? patch.avatar : s.profile.avatar,
+            grade: patch.grade !== undefined ? normalizeGrade(patch.grade) : s.profile.grade,
           },
         })),
 
@@ -385,6 +421,7 @@ export const useCourseStore = create<CourseStore>()(
           // ⚠️ 不动 profile：重置的是「学习进度」，不是「这是谁」。
           // 把孩子的昵称一起抹掉会让重置后的界面退回未初始化状态，是更糟的体验。
           profile: s.profile,
+          activityLog: {},
           wrongWords: [],
           totalStars: 0,
           completedPreviews: [],
@@ -571,6 +608,7 @@ export const useCourseStore = create<CourseStore>()(
           const updatedCard: SrsCard = { ...existing, ...next, en, modules }
           return {
             srsCards: { ...s.srsCards, [en]: updatedCard },
+            activityLog: touchActivity(s.activityLog, 'review', undefined, today),
           }
         }),
 
@@ -603,13 +641,15 @@ export const useCourseStore = create<CourseStore>()(
     }),
     {
       name: 'starlight-course',
+      // v11: 新增 activityLog（按日活动）与 profile.grade（年级）。
       // v10: 新增每日节律（lessonDoneOn / readingDoneOn）。
       // v9: 新增 profile（孩子档案）。
-      // 两次都只增字段、不改语义，迁移只需补默认值。
-      version: 10,
+      // 都只增字段、不改语义，迁移只需补默认值。
+      version: 11,
       // 只持久化数据字段,避免函数/瞬态状态被写入 localStorage
       partialize: (state) => ({
         profile: state.profile,
+        activityLog: state.activityLog,
         wrongWords: state.wrongWords,
         totalStars: state.totalStars,
         completedPreviews: state.completedPreviews,
@@ -697,9 +737,11 @@ export const useCourseStore = create<CourseStore>()(
         // 首启会提示孩子填昵称）。规范化逻辑与 normalizeProfile 共用一份，
         // 避免「迁移链」和「同版本兜底」两处写法分叉。
         const profile = normalizeProfile((s as { profile?: unknown }).profile)
+        const activityLog = normalizeActivityLog((s as { activityLog?: unknown }).activityLog)
         return {
           ...s,
           profile,
+          activityLog,
           srsCards,
           starlightExtensions: s.starlightExtensions ?? {},
           // v8:补自动填充轮次标记(缺省 = 从未自动填充过,进课时空词表才会自动填一次)
@@ -741,6 +783,10 @@ export const useCourseStore = create<CourseStore>()(
         if (typeof state.readingDoneOn !== 'number' || !Number.isFinite(state.readingDoneOn)) {
           patch.readingDoneOn = 0
         }
+
+        // ③ 活动日志：同版本残缺 / 手改坏数据时兜底为空对象，不让周报读取时崩
+        const log = normalizeActivityLog((state as { activityLog?: unknown }).activityLog)
+        if (JSON.stringify(log) !== JSON.stringify(state.activityLog)) patch.activityLog = log
 
         // 只在真的需要时 setState，避免每次启动都触发一次多余写盘
         if (Object.keys(patch).length > 0) useCourseStore.setState(patch)

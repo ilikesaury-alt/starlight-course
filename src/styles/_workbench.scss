@@ -1,0 +1,248 @@
+// ============================================================
+//  工作台视觉骨架 —— 只做四件事，均不碰 e2e 锚点
+//    ① 年级 / 学科上下文条
+//    ② 今日清单的主行动高亮（只加类，行数/顺序/文案不变）
+//    ③ 0% 进度环的可见轨道
+//    ④ 完成态的一次性轻反馈
+//  作用域锁在 .home--workbench / .wb-*，不污染其它页面。
+//  设计语言沿用 _tokens.scss：骨白纸底、品牌蓝、模块色只做小面积标记。
+// ============================================================
+
+.home.home--workbench > .wb-context-bar {
+  order: 0;
+}
+
+.wb-context-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0 2px;
+}
+
+.wb-grade-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  border: 1px solid var(--brand-soft);
+}
+
+.wb-subject-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wb-subject-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color var(--ease), color var(--ease), transform var(--ease);
+
+  &::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--wb-hue, var(--brand));
+  }
+  &:hover,
+  &:focus-visible {
+    color: var(--ink);
+    border-color: var(--wb-hue, var(--brand));
+    transform: translateY(-1px);
+  }
+}
+
+// ---------- 今日清单：主行动 ----------
+// 三张卡结构完全一致，只给「第一个未完成项」加一个可辨认的蓝底 +
+// 左侧 5px 色条 + 胶囊箭头。其余两行保持原样，避免整屏都是重点。
+.home--workbench .today-row {
+  position: relative;
+  overflow: hidden;
+}
+
+.home--workbench .today-row.wb-primary {
+  background: var(--brand-tint);
+  border-color: var(--brand-soft);
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    background: var(--brand);
+  }
+
+  .today-module {
+    color: var(--brand-deep);
+  }
+  .today-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--r-pill);
+    background: var(--brand);
+    color: #fff;
+    font-size: var(--fs-lg);
+    line-height: 1;
+  }
+}
+
+// ---------- 进度环：0% 也要看得见 ----------
+// 原来的 track 是半透明白，落在浅色卡上等于没有 —— 空进度被读成「控件坏了」。
+.home-entries.hall .hall-ring-track {
+  stroke: rgba(43, 39, 35, 0.14);
+}
+.home-entries.hall .hall-ring-text {
+  font-size: 11px;
+}
+
+// ---------- 完成态：一次轻反馈，不做常驻动画 ----------
+.home--workbench .today-row.is-done .today-emoji {
+  animation: wb-check-pop 0.28s var(--ease-pop);
+}
+
+@keyframes wb-check-pop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home--workbench .today-row.is-done .today-emoji {
+    animation: none;
+  }
+  .wb-subject-link {
+    transition: none;
+    &:hover,
+    &:focus-visible { transform: none; }
+  }
+}
+
+// ---------- 家长周报 ----------
+.pc-select {
+  appearance: auto;
+  cursor: pointer;
+}
+
+.wr-card {
+  margin: 26px 0;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.wr-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.wr-kicker {
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--brand-deep);
+}
+.wr-title {
+  margin: 4px 0 2px;
+  font-size: var(--fs-xl);
+  color: var(--ink);
+}
+.wr-range {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-mute);
+}
+.wr-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+.wr-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 8px;
+  border-radius: var(--r-md);
+  background: var(--bg-3);
+  strong { font-size: var(--fs-2xl); color: var(--ink); }
+  span { font-size: var(--fs-sm); color: var(--ink-mute); }
+}
+.wr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  th, td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+  th { color: var(--ink-soft); font-weight: 800; }
+}
+.wr-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 18px;
+  h3 { margin: 0 0 6px; font-size: var(--fs-base); }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin-bottom: 4px; }
+}
+.wr-empty, .wr-note {
+  font-size: var(--fs-sm);
+  color: var(--ink-mute);
+}
+.wr-note { margin: 16px 0 0; }
+
+@media print {
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .app-header,
+  .bottom-nav,
+  .mode-toggle,
+  .page-head,
+  .profile-card,
+  .stats-grid,
+  .module-progress-list,
+  .backup-panel,
+  .page-nav,
+  .wr-print-btn { display: none !important; }
+  .app, .app-main, .page.progress {
+    display: block !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .wr-card {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+}

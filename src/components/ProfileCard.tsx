@@ -11,6 +11,7 @@
 
 import { useState } from 'react'
 import { PROFILE_AVATARS, useCourseStore } from '@/store/useCourseStore'
+import { GRADE_LABEL, GRADE_ORDER } from '@/data/grades'
 
 /**
  * @param editable 是否允许改昵称 / 头像。孩子模式传 false —— 孩子看得到自己的
@@ -23,15 +24,17 @@ export default function ProfileCard({ editable = false }: { editable?: boolean }
   const [editing, setEditing] = useState(false)
   const [draftName, setDraftName] = useState(profile.name)
   const [draftAvatar, setDraftAvatar] = useState(profile.avatar)
+  const [draftGrade, setDraftGrade] = useState(profile.grade)
 
   const open = () => {
     setDraftName(profile.name)
     setDraftAvatar(profile.avatar)
+    setDraftGrade(profile.grade)
     setEditing(true)
   }
 
   const save = () => {
-    updateProfile({ name: draftName, avatar: draftAvatar })
+    updateProfile({ name: draftName, avatar: draftAvatar, grade: draftGrade })
     setEditing(false)
   }
 
@@ -49,10 +52,24 @@ export default function ProfileCard({ editable = false }: { editable?: boolean }
             <div className="pc-name">
               {named ? profile.name : <span className="pc-unnamed">给自己起个名字吧</span>}
             </div>
-            <div className="pc-sub">{named ? '学习档案' : '填了以后，成绩单上就是你的名字'}</div>
+            <div className="pc-sub">
+              {named ? `学习档案 · ${GRADE_LABEL[profile.grade]}` : '填了以后，成绩单上就是你的名字'}
+            </div>
           </>
         ) : (
           <div className="pc-edit">
+            <label className="pc-label" htmlFor="pc-grade-select">年级</label>
+            <select
+              id="pc-grade-select"
+              className="pc-input pc-select"
+              value={draftGrade}
+              onChange={(e) => setDraftGrade(e.target.value as typeof draftGrade)}
+            >
+              {GRADE_ORDER.map((g) => (
+                <option key={g} value={g}>{GRADE_LABEL[g]}</option>
+              ))}
+            </select>
+
             <label className="pc-label" htmlFor="pc-name-input">
               昵称
             </label>

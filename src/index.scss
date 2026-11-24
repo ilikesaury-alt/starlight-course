@@ -51,3 +51,5 @@
 @use 'styles/profile';
 // 数学专项练习（/math）：首页「专项练习」入口，self-contained 白纸页。
 @use 'styles/math-practice';
+// 工作台视觉骨架：必须最后加载，只覆盖 .home--workbench / .wb-* 作用域。
+@use 'styles/workbench';

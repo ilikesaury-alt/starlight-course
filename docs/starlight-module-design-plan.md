@@ -15,7 +15,7 @@ Before：`.taste-skill/starlight/before/{sl-home,sl-list,sl-lesson,sl-quiz}/`
 8. **一课 = 5 页练习**：单词卡 → 句型 → 外教对话 → 课文点读 → 闯关（正好是 5 个 Tab）。
 9. **星规**：全对 5 星 / ≥80% 3 星 / 参与 1 星；≥80% 算通过（`src/utils/stars.ts`）。
 10. **E 课堂拓展词**：每课硬上限 5 个，家长现场照着绘本补词，删了不会自动回填。
-11. **教材 PDF 原件 96 份**：`src/data/starlight0/Unit N Lesson M *.pdf`，纸页比例与封面是现成的视觉母题（原件不入库，但形状与命名在）。
+11. **教材 PDF 原件 96 份**：原在 `src/data/starlight0/Unit N Lesson M *.pdf`，现已移到仓库外的 `H:/Work/Projects/Personal/starlight-private-books/`（用户自有版权材料不入库）；纸页比例与封面是现成的视觉母题，形状与命名在。
 12. **使用场景**：课前在家预习 → 一对一菲教课 → 课后复习；家长坐旁边，孩子用鼠标点词。
 
 ## Step 2 · Argument（claims + proof，一行一个区块）

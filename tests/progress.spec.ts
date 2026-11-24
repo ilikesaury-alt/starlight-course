@@ -121,3 +121,17 @@ test.describe('学习进度 · 两册分开统计', () => {
     await expect(page.locator('.module-card')).toHaveCount(9, { timeout: 45_000 })
   })
 })
+
+test.describe('家长周报（v11 按日活动）', () => {
+  test('孩子模式不渲染，家长模式可见且可打印', async ({ page }) => {
+    await seedProgress(page, {})
+    await page.goto(PROGRESS)
+    await waitRows(page)
+    await expect(page.locator('.wr-card')).toHaveCount(0)
+
+    await page.locator('.mode-toggle').click()
+    await expect(page.locator('.wr-card')).toBeVisible()
+    await expect(page.getByRole('button', { name: '打印周报' })).toBeVisible()
+    await expect(page.locator('.wr-table tbody tr')).toHaveCount(7)
+  })
+})
