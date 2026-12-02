@@ -24,6 +24,8 @@ export type ModuleId =
   // 读词训练的两个子轨：练习型模块（无课程单元，仅 SRS/错题归属用）
   | 'decoding'
   | 'sightwords'
+  // 单词守卫战：游戏化练习（错词进错题本，不进 SRS 复习队列）
+  | 'wordguard'
 
 export interface ReviewItem {
   /** 单元 slug（Starlight）或故事 slug（故事类） */
@@ -293,6 +295,20 @@ export const MODULES: Record<ModuleId, ModuleMeta> = {
     labelZh: '读词·快速认',
     color: '#0891b2',
     colorSoft: '#cffafe',
+    kind: 'unit',
+    items: [],
+    getWords: () => [],
+    load: async () => ({ items: [], getWords: () => [] }),
+  },
+  // 单词守卫战：与 alphablocks 同构的练习型壳。
+  // ⚠️ 不进 MODULE_LIST —— 错词只在错题本出现，不进 SRS 复习队列，
+  //    智能复习的筛选 chips 不应多出这一项。
+  wordguard: {
+    id: 'wordguard',
+    label: 'Word Guard',
+    labelZh: '单词守卫战',
+    color: '#16a34a',
+    colorSoft: '#dcfce7',
     kind: 'unit',
     items: [],
     getWords: () => [],

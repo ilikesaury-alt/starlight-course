@@ -368,7 +368,8 @@
   &.dt-home-entry,
   &.ab-home-entry,
   &.ma-home-entry,
-  &.rv-home-entry {
+  &.rv-home-entry,
+  &.wg-home-entry {
     background: var(--hall-tool-bg, var(--card));
     border-left: 4px solid var(--hall-tool-hue, var(--line));
   }
@@ -378,6 +379,7 @@
 .rw-home-entry { --hall-tool-bg: #f0fdfa; --hall-tool-hue: #0d9488; }
 .ma-home-entry { --hall-tool-bg: #e0e7ff; --hall-tool-hue: #4f46e5; }
 .rv-home-entry { --hall-tool-bg: #fef3c7; --hall-tool-hue: #d97706; }
+.wg-home-entry { --hall-tool-bg: #dcfce7; --hall-tool-hue: #16a34a; }
 
 // 工具卡图标（lucide），颜色跟随 --hall-tool-hue 或品牌深字
 .hall-tool-emoji {
@@ -395,6 +397,7 @@
 .rw-home-title,
 .ma-home-title,
 .rv-home-title,
+.wg-home-title,
 .hall-tool-title {
   font-size: var(--fs-sm);
   font-weight: 800;
@@ -405,6 +408,7 @@
 .rw-home-sub,
 .ma-home-sub,
 .rv-home-sub,
+.wg-home-sub,
 .hall-tool-sub {
   font-size: 11px;
   line-height: 1.35;

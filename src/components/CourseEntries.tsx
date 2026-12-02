@@ -23,7 +23,7 @@ import { Link } from 'react-router-dom'
 import {
   Sparkles, BookText, Languages, Library, BookOpen,
   PenLine, Blocks, ScanText, Calculator, ClipboardCheck,
-  Type, ChartColumn,
+  Type, ChartColumn, Shield,
 } from 'lucide-react'
 import { totalEngLessons, eng3aWordCount, eng3aUnits } from '@/data/eng3a'
 import { chineseUnits } from '@/data/chinese'
@@ -274,6 +274,18 @@ export default function CourseEntries() {
               <span className="hall-tool-body">
                 <span className="ma-home-title">专项练习</span>
                 <span className="ma-home-sub">应用题 · 读题三步走</span>
+              </span>
+            </Link>
+
+            {/* 单词守卫战：游戏化看中文选英文，答对种守卫。错词进错题本但不进 SRS。
+                anchor .wg-home-entry 是 e2e 新契约，别改名。 */}
+            <Link to="/word-guard" className="wg-home-entry hall-tool">
+              <span className="hall-tool-emoji" aria-hidden="true">
+                <Shield size={20} strokeWidth={1.9} />
+              </span>
+              <span className="hall-tool-body">
+                <span className="wg-home-title">单词守卫战</span>
+                <span className="wg-home-sub">答对就出击 · 守住单词星球</span>
               </span>
             </Link>
 

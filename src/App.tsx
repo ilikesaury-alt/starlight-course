@@ -35,6 +35,7 @@ const DictationPage = lazy(() => import('@/pages/DictationPage'))
 const AlphablocksPage = lazy(() => import('@/pages/AlphablocksPage'))
 const ReadWordsPage = lazy(() => import('@/pages/ReadWordsPage'))
 const MathPractice = lazy(() => import('@/pages/MathPractice'))
+const WordGuardPage = lazy(() => import('@/pages/WordGuardPage'))
 const ReadingPage = lazy(() => import('@/pages/ReadingPage'))
 // Starlight 是一个系列：阅读模块也分两册，共用 ReadingBook 组件
 const ReadingPage1 = lazy(() => import('@/pages/ReadingPage1'))
@@ -115,6 +116,7 @@ function AppRoutes() {
           <Route path="/alphablocks" element={<AlphablocksPage />} />
           <Route path="/read" element={<ReadWordsPage />} />
           <Route path="/math" element={<MathPractice />} />
+          <Route path="/word-guard" element={<WordGuardPage />} />
           <Route path="/reading" element={<ReadingPage />} />
           <Route path="/reading1" element={<ReadingPage1 />} />
           {/* 兜底:HashRouter 下任何写错/失效的 hash 路径都走这里,避免白屏 */}
