@@ -50,6 +50,12 @@ export interface SpeakOptions {
   onStart?: () => void
   onEnd?: () => void
   /**
+   * 兜底链全部失败才回调（PACE · Echo：动作必有回声，不能静默）。
+   * 用户主动取消 / 被新会话接管 / 预算超时都不算失败，不会触发。
+   * 调用方可借此显示「没声音，再点一下～」的重试提示。
+   */
+  onFailure?: () => void
+  /**
    * 分段朗读：把多句**一次合成**成整段播放，播放中按时间轴回调当前句序号。
    *
    * 存在的理由（实测数据见 engine/segmentedSpeak.ts 头注）：
@@ -116,17 +122,20 @@ function tracedEngine(out: PlayOutcome, fallback: EngineName): EngineName {
   return out.status === 'success' && out.via ? out.via : fallback
 }
 
+/** 兜底链结果：success=有引擎成功/正常终止；failed=全链失败；superseded=被新会话接管 */
+type ChainOutcome = 'success' | 'failed' | 'superseded'
+
 /** 顺序执行兜底链：每个引擎至多一次（blocked 解锁后重试一次），永不递归 */
 async function runChain(
   chain: ChainStep[],
   guard: () => boolean,
   done: () => void,
   text: string,
-): Promise<void> {
+): Promise<ChainOutcome> {
   for (let i = 0; i < chain.length; i++) {
     if (!guard()) {
       done()
-      return
+      return 'superseded'
     }
     const step = chain[i]
     const startedAt = Date.now()
@@ -141,11 +150,11 @@ async function runChain(
     traceEngine(tracedEngine(out, step.name), out.status, Date.now() - startedAt, text)
     if (!guard()) {
       done()
-      return
+      return 'superseded'
     }
     if (out.status === 'success' || out.status === 'aborted') {
       done()
-      return
+      return 'success'
     }
     if (out.status === 'blocked') {
       // 自动播放被拦截：解锁音频后重试本引擎一次；仍失败则降级到下一层
@@ -153,7 +162,7 @@ async function runChain(
       await delay(250)
       if (!guard()) {
         done()
-        return
+        return 'superseded'
       }
       const retryAt = Date.now()
       try {
@@ -164,16 +173,18 @@ async function runChain(
       traceEngine(tracedEngine(out, step.name), out.status, Date.now() - retryAt, text, '解锁后重试')
       if (!guard()) {
         done()
-        return
+        return 'superseded'
       }
       if (out.status === 'success' || out.status === 'aborted') {
         done()
-        return
+        return 'success'
       }
     }
     // failed / blocked（重试后仍失败）→ 下一层
   }
+  // 走到这里 = 所有引擎都失败：先复位动画，再报告失败（PACE · Echo）
   done()
+  return 'failed'
 }
 
 export function speakText(text: string, opts: SpeakOptions = {}) {
@@ -337,5 +348,15 @@ export function speakText(text: string, opts: SpeakOptions = {}) {
   const budgetMs = Math.max(25000, Math.min(120000, text.length * (slow ? 350 : 250) + 15000))
   budgetTimer = setTimeout(() => done(), budgetMs)
 
-  void runChain(chain, guard, done, text)
+  void runChain(chain, guard, done, text).then((outcome) => {
+    // 只有「全链失败」且仍是当前会话（未被新点击/取消接管）才报失败：
+    // 迟到的旧会话失败不应在孩子已经点了别的词之后弹提示。
+    if (outcome === 'failed' && guard()) {
+      try {
+        opts.onFailure?.()
+      } catch {
+        /* ignore */
+      }
+    }
+  })
 }

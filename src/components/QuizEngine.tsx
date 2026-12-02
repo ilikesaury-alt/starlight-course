@@ -7,6 +7,7 @@
 import { useState, useEffect, useRef } from 'react'
 
 import SpeakButton from './SpeakButton'
+import Confetti from './Confetti'
 import { speakText } from '@/utils/speak'
 import { pickLang } from '@/utils/lang'
 
@@ -132,6 +133,8 @@ export default function QuizEngine({
       <div className="mode-badge mode-review">{badgeText}</div>
       {done ? (
         <div className="result-card">
+          {/* PACE · Echo：全对时下一场彩纸，一次性、2.4s 后自动卸载 */}
+          {correct === quiz.length && <Confetti />}
           <div className="result-emoji">{correct === quiz.length ? '🌟' : correct >= quiz.length / 2 ? '👍' : '💪'}</div>
           <h2 className="result-title">{resultTitle}</h2>
           <div className="result-score">

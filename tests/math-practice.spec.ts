@@ -61,21 +61,21 @@ async function answerCurrentProblem(page: Page, correct: boolean) {
   // ② 求什么
   const askIdx = p.ask.options.findIndex((o) => o.correct)
   await page.locator('[data-testid="choice-step"] .mp-choice').nth(correct ? askIdx : (askIdx + 1) % 3).click()
-  await page.getByRole('button', { name: '确定' }).click()
+  await page.getByRole('button', { name: '就选这个' }).click()
   await expect(page.locator('[data-testid="choice-step"] .mp-feedback')).toBeVisible()
   await page.getByRole('button', { name: '下一步' }).click()
 
   // ③ 先算什么
   const firstIdx = p.first.options.findIndex((o) => o.correct)
   await page.locator('[data-testid="choice-step"] .mp-choice').nth(correct ? firstIdx : (firstIdx + 1) % 3).click()
-  await page.getByRole('button', { name: '确定' }).click()
+  await page.getByRole('button', { name: '就选这个' }).click()
   await expect(page.locator('[data-testid="choice-step"] .mp-feedback')).toBeVisible()
   await page.getByRole('button', { name: '下一步' }).click()
 
   // ④ 得数
   await expect(page.locator('[data-testid="answer-step"]')).toBeVisible()
   await page.locator('[data-testid="answer-input"]').fill(String(correct ? p.answer : p.answer + 1))
-  await page.getByRole('button', { name: '确定' }).click()
+  await page.getByRole('button', { name: '算出得数' }).click()
   await expect(page.locator('[data-testid="answer-step"] .mp-feedback')).toBeVisible()
 }
 
@@ -92,11 +92,11 @@ async function advanceToAnswer(page: Page) {
   await page.getByRole('button', { name: '下一步' }).click()
   const askIdx = p.ask.options.findIndex((o) => o.correct)
   await page.locator('[data-testid="choice-step"] .mp-choice').nth(askIdx).click()
-  await page.getByRole('button', { name: '确定' }).click()
+  await page.getByRole('button', { name: '就选这个' }).click()
   await page.getByRole('button', { name: '下一步' }).click()
   const firstIdx = p.first.options.findIndex((o) => o.correct)
   await page.locator('[data-testid="choice-step"] .mp-choice').nth(firstIdx).click()
-  await page.getByRole('button', { name: '确定' }).click()
+  await page.getByRole('button', { name: '就选这个' }).click()
   await page.getByRole('button', { name: '下一步' }).click()
   await expect(page.locator('[data-testid="answer-step"]')).toBeVisible()
   return p
@@ -245,7 +245,7 @@ test.describe('M5 不提前泄露答案', () => {
     expect(recap).not.toMatch(new RegExp(`(?<!\\d)${p.answer}(?!\\d)`))
     // 作答后才出现完整两步（含最终答案）
     await page.locator('[data-testid="answer-input"]').fill(String(p.answer))
-    await page.getByRole('button', { name: '确定' }).click()
+    await page.getByRole('button', { name: '算出得数' }).click()
     await expect(page.locator('.mp-steps-recap')).toContainText(String(p.answer))
   })
 })

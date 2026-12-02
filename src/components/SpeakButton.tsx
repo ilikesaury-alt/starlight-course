@@ -24,7 +24,7 @@ interface SpeakButtonProps {
  * browsers' autoplay policies.
  */
 export default function SpeakButton({ text, label, slow = false, lang = 'en', autoPlay = false }: SpeakButtonProps) {
-  const { playing, speak } = useAnimatedSpeak(text, { slow, lang })
+  const { playing, failed, speak } = useAnimatedSpeak(text, { slow, lang })
 
   // 中文按钮挂载即预热 Edge TTS 模块（轻量 CDN），让首次点击即低延迟、跟手。
   // 英文不在此预热（Kokoro 模型约 80MB，保持点击时再懒加载）。
@@ -44,12 +44,14 @@ export default function SpeakButton({ text, label, slow = false, lang = 'en', au
   return (
     <button
       type="button"
-      className={`speak-btn${playing ? ' is-playing' : ''}`}
+      className={`speak-btn${playing ? ' is-playing' : ''}${failed ? ' is-failed' : ''}`}
       onClick={speak}
       aria-label={label ? `播放 ${label}` : `播放 ${text}`}
-      title="点击发音"
+      title={failed ? '没声音，点一下再试试' : '点击发音'}
     >
-      <span aria-hidden="true">{playing ? '⏸' : '🔊'}</span>
+      <span aria-hidden="true">{playing ? '⏸' : failed ? '🔁' : '🔊'}</span>
+      {/* PACE · Echo：全链失败给一次轻提示，按钮本身就是重试入口 */}
+      {failed && <span className="speak-fail-hint" role="status">没声音，再点一下～</span>}
     </button>
   )
 }

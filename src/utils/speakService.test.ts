@@ -117,3 +117,41 @@ describe('speakService · Kokoro 与云 TTS 的链路顺序', () => {
     )
   })
 })
+
+describe('speakService · 全链失败的回声（PACE · Echo）', () => {
+  it('所有引擎都失败：onFailure 被调用一次（不再是静默）', async () => {
+    h.kokoroResult = { status: 'failed' }
+    h.cloudResult = { status: 'failed' }
+    h.webSpeechSpeak.mockImplementationOnce(() => Promise.resolve({ status: 'failed' }))
+    const onFailure = vi.fn()
+    const { speakText } = await loadService()
+    await new Promise<void>((resolve) => {
+      speakText('I have a doll.', { onFailure, onEnd: resolve })
+    })
+    // onFailure 在 runChain 的 .then 微任务里触发，比 onEnd(done) 晚一个 tick
+    await Promise.resolve()
+
+    expect(onFailure).toHaveBeenCalledTimes(1)
+  })
+
+  it('任一引擎成功：不误报失败', async () => {
+    h.cloudResult = { status: 'success' }
+    const onFailure = vi.fn()
+    const { speakText } = await loadService()
+    await new Promise<void>((resolve) => {
+      speakText('I have a doll.', { onFailure, onEnd: resolve })
+    })
+
+    expect(onFailure).not.toHaveBeenCalled()
+  })
+
+  it('空文本（快速开始并结束）：不报失败', async () => {
+    const onFailure = vi.fn()
+    const { speakText } = await loadService()
+    await new Promise<void>((resolve) => {
+      speakText('   ', { onFailure, onEnd: resolve })
+    })
+
+    expect(onFailure).not.toHaveBeenCalled()
+  })
+})

@@ -20,7 +20,11 @@
 // 那会在 vitest 环境 teardown 后 resolve，偶发 EnvironmentTeardownError。
 
 import { Link } from 'react-router-dom'
-import { Type, ChartColumn } from 'lucide-react'
+import {
+  Sparkles, BookText, Languages, Library, BookOpen,
+  PenLine, Blocks, ScanText, Calculator, ClipboardCheck,
+  Type, ChartColumn,
+} from 'lucide-react'
 import { totalEngLessons, eng3aWordCount, eng3aUnits } from '@/data/eng3a'
 import { chineseUnits } from '@/data/chinese'
 import { bookWallStats } from '@/data/bookWall'
@@ -81,7 +85,8 @@ export default function CourseEntries() {
             transform="rotate(-90 20 20)"
           />
         </svg>
-        <span className="hall-ring-text">{percent === undefined ? '—' : `${p}%`}</span>
+        {/* 0% 不写数字：满屏「0%」像没数据的 demo，空环本身就表示「还没开始」 */}
+        <span className="hall-ring-text">{p > 0 ? `${p}%` : ''}</span>
       </span>
     )
   }
@@ -126,7 +131,9 @@ export default function CourseEntries() {
 
           <div className="hall-main">
             <Link to={meta.path} className="sl-home-entry hall-card hall-card--main">
-              <span className="hall-card-glyph" aria-hidden="true">🌟</span>
+              <span className="hall-card-glyph" aria-hidden="true">
+                <Sparkles size={26} strokeWidth={1.9} />
+              </span>
               <div className="sl-home-body hall-card-body">
                 {/* ⚠️ 文案必须是「Starlight 主课 · {册}」—— e2e 靠 `getByText('Starlight 主课')`
                 定位这个入口（tests/home.spec.ts 两条 + tests/eng3a.spec.ts）。
@@ -145,7 +152,9 @@ export default function CourseEntries() {
             </Link>
 
             <Link to="/chinese" className="cn-home-entry hall-card hall-card--main">
-              <span className="hall-card-glyph" aria-hidden="true">📚</span>
+              <span className="hall-card-glyph" aria-hidden="true">
+                <BookText size={26} strokeWidth={1.9} />
+              </span>
               <div className="cn-home-body hall-card-body">
                 <div className="cn-home-title">三年级上册语文</div>
                 <div className="cn-home-sub">人教版 · 8 单元 · 古诗词 / 课文 / 生字</div>
@@ -158,7 +167,9 @@ export default function CourseEntries() {
             </Link>
 
             <Link to="/eng3a" className="en3-home-entry hall-card hall-card--main">
-              <span className="hall-card-glyph" aria-hidden="true">📘</span>
+              <span className="hall-card-glyph" aria-hidden="true">
+                <Languages size={26} strokeWidth={1.9} />
+              </span>
               <div className="en3-home-body hall-card-body">
                 <div className="en3-home-title">三年级上册英语</div>
                 <div className="en3-home-sub">
@@ -186,7 +197,9 @@ export default function CourseEntries() {
 
           <div className="hall-reading">
             <Link to={readingPath} className="rd-home-entry hall-card hall-card--read">
-              <span className="hall-card-glyph" aria-hidden="true">📚</span>
+              <span className="hall-card-glyph" aria-hidden="true">
+                <BookOpen size={22} strokeWidth={1.9} />
+              </span>
               <div className="rd-home-body hall-card-body">
                 <div className="rd-home-title">阅读小故事</div>
                 <div className="rd-home-sub">{meta.labelZh} · {meta.lessonCount} 篇</div>
@@ -194,7 +207,9 @@ export default function CourseEntries() {
             </Link>
 
             <Link to="/books" className="bw-home-entry hall-card hall-card--read">
-              <span className="hall-card-glyph" aria-hidden="true">📚</span>
+              <span className="hall-card-glyph" aria-hidden="true">
+                <Library size={22} strokeWidth={1.9} />
+              </span>
               <div className="bw-home-body hall-card-body">
                 <div className="bw-home-title">绘本桥梁书馆</div>
                 <div className="bw-home-sub">
@@ -218,7 +233,9 @@ export default function CourseEntries() {
 
           <div className="hall-tools">
             <Link to="/dictation" className="dt-home-entry hall-tool">
-              <span className="hall-tool-emoji" aria-hidden="true">✍️</span>
+              <span className="hall-tool-emoji" aria-hidden="true">
+                <PenLine size={20} strokeWidth={1.9} />
+              </span>
               <span className="hall-tool-body">
                 <span className="dt-home-title">听写练习</span>
                 <span className="dt-home-sub">听音写词 · 自然拼读</span>
@@ -226,7 +243,9 @@ export default function CourseEntries() {
             </Link>
 
             <Link to="/alphablocks" className="ab-home-entry hall-tool">
-              <span className="hall-tool-emoji" aria-hidden="true">🧱</span>
+              <span className="hall-tool-emoji" aria-hidden="true">
+                <Blocks size={20} strokeWidth={1.9} />
+              </span>
               <span className="hall-tool-body">
                 <span className="ab-home-title">字母积木</span>
                 <span className="ab-home-sub">听音搭积木</span>
@@ -237,7 +256,9 @@ export default function CourseEntries() {
                 与字母积木同族（都用 phonemeSegments），挨着放。
                 class 用新前缀 .rw-home-entry，不动任何既有 e2e 锚点。 */}
             <Link to="/read" className="rw-home-entry hall-tool">
-              <span className="hall-tool-emoji" aria-hidden="true">🔤</span>
+              <span className="hall-tool-emoji" aria-hidden="true">
+                <ScanText size={20} strokeWidth={1.9} />
+              </span>
               <span className="hall-tool-body">
                 <span className="rw-home-title">读词训练</span>
                 <span className="rw-home-sub">自己拼 · 快速认</span>
@@ -247,7 +268,9 @@ export default function CourseEntries() {
             {/* 数学专项（北师大三上）：针对计算出错 / 读题不细 / 不圈关键词，
                 self-contained 模块，anchor .ma-home-entry 是 e2e 新契约，别改名。 */}
             <Link to="/math" className="ma-home-entry hall-tool">
-              <span className="hall-tool-emoji" aria-hidden="true">🧮</span>
+              <span className="hall-tool-emoji" aria-hidden="true">
+                <Calculator size={20} strokeWidth={1.9} />
+              </span>
               <span className="hall-tool-body">
                 <span className="ma-home-title">专项练习</span>
                 <span className="ma-home-sub">应用题 · 读题三步走</span>
@@ -258,7 +281,9 @@ export default function CourseEntries() {
                 用原生 <a> 相对路径 + 新标签打开 —— 不能用 <Link>，否则会被 HashRouter 当站内路由。
                 相对路径在 GitHub Pages 子路径 / 本地 / Electron file:// 下都能正确解析。 */}
             <a href="review.html" target="_blank" rel="noopener noreferrer" className="rv-home-entry hall-tool">
-              <span className="hall-tool-emoji" aria-hidden="true">📝</span>
+              <span className="hall-tool-emoji" aria-hidden="true">
+                <ClipboardCheck size={20} strokeWidth={1.9} />
+              </span>
               <span className="hall-tool-body">
                 <span className="rv-home-title">前三单元复习</span>
                 <span className="rv-home-sub">单词 · 句型 · 字母 · 测验</span>

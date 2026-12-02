@@ -74,7 +74,9 @@ export default function BookHome({
       </div>
 
       <h2 className="section-title">{sectionTitle}</h2>
-      <div className="module-grid">
+      {/* book-home-grid：PACE 交互作用域。BookHome 被语文/RG/FG/Winnie/Frog
+          多页复用，这里统一「入口卡 hover 抬升 + 图标浅底块」，不碰 class 锚点。 */}
+      <div className="module-grid book-home-grid">
         {units.map((u) => {
           const done = u.lessons.filter((l) => (checkins[l.slug]?.length ?? 0) > 0).length
           return (

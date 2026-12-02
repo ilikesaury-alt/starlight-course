@@ -136,6 +136,15 @@ $shadow: none;
 $shadow-lg: none;
 $shadow-pop: none;
 
+// ---------- 交互 Motion（PACE 契约，见 docs/interaction-language.md） ----------
+// 只做「动作的直接回声」：hover 抬升、按压、焦点环、一次性入场。
+$motion-hover: 150ms;   // hover / 色彩过渡上限
+$motion-press: 120ms;   // 按压反馈
+$lift: 2px;             // 可点卡 hover 抬升
+$focus-ring: 2px;       // 键盘焦点环宽度
+$moment-once: 420ms;    // 首页一次性入场时长（庆祝用单独 keyframes）
+$tap-min: 44px;         // 最小点击区域
+
 // ---------- 动效 / 层级 ----------
 $ease: 0.15s ease;
 $ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -254,6 +263,14 @@ $z-toast: 1000;
   --z-nav: #{$z-nav};
   --z-overlay: #{$z-overlay};
   --z-toast: #{$z-toast};
+
+  // 交互（PACE 契约）。reduced-motion 下统一置 none，内容不隐藏。
+  --motion-hover: #{$motion-hover};
+  --motion-press: #{$motion-press};
+  --lift: #{$lift};
+  --focus-ring: #{$focus-ring};
+  --moment-once: #{$moment-once};
+  --tap-min: #{$tap-min};
 
   // 字体。顺序很关键：拉丁字体必须排在 CJK 字体前面。
   // CJK 字体（Noto Sans SC / 微软雅黑 等）把 U+2019（’）当作全角字符，advance 为 16px，

@@ -12,11 +12,17 @@
     max-width: 720px;
   }
 
+  // PACE · Calm：两排筛选在大屏并排，减少一屏内的纵向决策
   .bw-filters {
     display: flex;
     flex-direction: column;
     gap: 2px;
     .filter-chips { margin: 10px 0 4px; }
+    @media (min-width: 900px) {
+      flex-direction: row;
+      gap: 24px;
+      .filter-chips { flex: 1; min-width: 0; }
+    }
   }
   .bw-chip-note {
     font-size: var(--fs-xs);
@@ -45,10 +51,30 @@
     min-height: 106px;
     flex-direction: column; // 卡片内部竖排：书名行 + 主题
   }
+  // PACE · Affordance：可读卡 hover 抬升 2px + 焦点环，箭头轻轻前移。
+  // 只对可读卡生效；准备中卡保持静止。
+  .bw-card:not(.bw-card--soon) {
+    transition: transform var(--motion-hover, 150ms) ease,
+      border-color var(--motion-hover, 150ms) ease;
+    &:hover {
+      transform: translateY(calc(-1 * var(--lift, 2px)));
+      border-color: var(--mc, var(--brand));
+    }
+    &:active { transform: scale(0.985); }
+    &:focus-visible {
+      outline: var(--focus-ring, 2px) solid var(--brand-deep);
+      outline-offset: 2px;
+    }
+    .module-arrow { transition: transform var(--motion-hover, 150ms) ease; }
+    &:hover .module-arrow { transform: translateX(2px); }
+  }
+  // Emoji 是本套书的角色位（🐝=Fly Guy），保留；放进浅底方块，不再裸奔。
   .bw-card .module-emoji {
-    width: auto;
-    height: auto;
-    font-size: 26px;
+    width: 40px;
+    height: 40px;
+    font-size: 22px;
+    border-radius: var(--r-md);
+    background: var(--mc-soft, var(--brand-soft));
   }
   .bw-card .module-info {
     display: flex;
@@ -66,9 +92,10 @@
     color: var(--ink-soft);
     margin: 2px 0;
   }
+  // PACE · Paper：满色不做文字（满色只留左侧色条），这里用同色深字。
   .bw-meta {
     font-size: var(--fs-xs);
-    color: var(--mc, var(--brand));
+    color: color-mix(in srgb, var(--mc, var(--brand)) 45%, black);
     font-weight: 700;
   }
   .bw-themes {
@@ -77,12 +104,16 @@
     gap: 4px;
     margin-top: 6px;
   }
+  // PACE · Calm：主题标签去 pill 背景，改灰字 + 点分隔 —— 14×3 个彩色药丸
+  // 曾是满屏噪音的来源。DOM / class 一个不动，纯样式收敛。
   .bw-theme {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--ink-soft);
-    background: var(--mc-soft, var(--brand-soft));
-    border-radius: var(--r-pill);
-    padding: 2px 8px;
+    &:not(:last-child)::after {
+      content: '·';
+      margin-left: 6px;
+      color: var(--line-2);
+    }
   }
   .bw-card .module-arrow {
     position: absolute;
@@ -93,19 +124,33 @@
     position: absolute;
     right: 12px;
     top: 12px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--ink-mute);
-    background: var(--line);
+    background: var(--bg-3);
+    border: 1px solid var(--line);
     border-radius: var(--r-pill);
-    padding: 3px 9px;
+    padding: 2px 8px;
   }
 
-  // 准备中：灰态 + 不可点指针 + 轻微降饱和（仍要看清书名，不藏起来）
+  // 准备中：灰态 + 不可点指针。⚠️ 不再用整卡 opacity:0.72 —— 那会把书名
+  // 一起压糊（PACE · Calm：书名是决策依据，不能读不清）。改用中性灰底 +
+  // emoji 降饱和 + 灰条，文字保持原色可读。
   .bw-card--soon {
     cursor: default;
-    opacity: 0.72;
+    background: var(--bg-3);
     &::before { background: var(--ink-mute); }
+    .module-emoji { filter: grayscale(0.85); opacity: 0.65; }
+    .bw-meta { color: var(--ink-mute); }
+  }
+
+  // PACE · Calm：reduced-motion 下抬起/前移全部静止，内容不隐藏
+  @media (prefers-reduced-motion: reduce) {
+    .bw-card:not(.bw-card--soon),
+    .module-arrow {
+      transition: none;
+      transform: none !important;
+    }
   }
 
   .bw-footnote {

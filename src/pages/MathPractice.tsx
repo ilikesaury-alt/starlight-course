@@ -385,7 +385,7 @@ export default function MathPractice() {
                   onKeyDown={(e) => { if (e.key === 'Enter') submitAnswer(q) }}
                 />
                 {!stepDone ? (
-                  <button type="button" className="mp-btn" onClick={() => submitAnswer(q)}>确定</button>
+                  <button type="button" className="mp-btn" onClick={() => submitAnswer(q)}>算出得数</button>
                 ) : (
                   <button type="button" className="mp-btn" onClick={next}>
                     {cursor + 1 >= totalQuestions ? '看结果' : '下一题'}
@@ -455,7 +455,7 @@ function StepChoices({
         ))}
       </div>
       {!stepDone ? (
-        <button type="button" className="mp-btn" disabled={picked === null} onClick={onSubmit}>确定</button>
+        <button type="button" className="mp-btn" disabled={picked === null} onClick={onSubmit}>就选这个</button>
       ) : (
         <>
           <div className={`mp-feedback ${stepCorrect ? 'is-ok' : 'is-no'}`} role="status">

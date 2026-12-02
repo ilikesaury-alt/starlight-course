@@ -65,7 +65,7 @@
   &:focus-visible {
     color: var(--ink);
     border-color: var(--wb-hue, var(--brand));
-    transform: translateY(-1px);
+    transform: translateY(calc(-1 * var(--lift, 2px)));
   }
 }
 

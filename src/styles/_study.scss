@@ -385,6 +385,14 @@
   border-color: var(--ok);
   animation: correct-pop 0.4s ease;
   .quiz-opt-letter { background: var(--ok-deep); color: #fff; animation: letter-bounce 0.5s ease; }
+  // 色觉友好：对错不只靠颜色，✓/✗ 图标是第二通道（不动 DOM / 文案）
+  &::after {
+    content: '✓';
+    flex-shrink: 0;
+    font-size: var(--fs-lg);
+    font-weight: 900;
+    color: var(--ok-deep);
+  }
 }
 @keyframes correct-pop { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
 @keyframes letter-bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
@@ -393,6 +401,13 @@
   border-color: var(--no);
   animation: shake 0.4s ease;
   .quiz-opt-letter { background: var(--no-deep); color: #fff; }
+  &::after {
+    content: '✗';
+    flex-shrink: 0;
+    font-size: var(--fs-lg);
+    font-weight: 900;
+    color: var(--no-deep);
+  }
 }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .explain {
@@ -605,8 +620,35 @@
   opacity: 0.85;
 }
 
-// ---------- 装饰 Confetti ----------
-.confetti-container { position: fixed; top: 0; left: 0; right: 0; pointer-events: none; z-index: var(--z-toast); overflow: hidden; }
+// ---------- 装饰 Confetti（PACE · Echo 一次性庆祝）----------
+// 容器铺满视口、不挡点击；彩纸从顶部落下并轻微横飘，2.4s 后由组件自行卸载。
+.confetti-container {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 100%;
+  pointer-events: none;
+  z-index: var(--z-toast);
+  overflow: hidden;
+}
+.confetti-piece {
+  position: absolute;
+  top: -16px;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--cf-color, var(--sun));
+  opacity: 0;
+  animation: confetti-fall 2.4s linear var(--cf-delay, 0s) both;
+}
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, -20px, 0) rotate(0deg); opacity: 0; }
+  8% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate3d(var(--cf-drift, 0), 100vh, 0) rotate(540deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti-container { display: none; }
+}
 
 // ---------- 响应式（≥520px） ----------
 @media (min-width: 520px) {
@@ -617,12 +659,23 @@
 }
 
 // ---------- E 课堂拓展词区 ----------
+// PACE · Paper：从 2px 满色虚线框（demo 感）改为浅色底 + 1px 细边 +
+// 左侧色条；满色只做小标记，与纸页体系统一。纯样式，DOM / class / 文案不动。
 .ext-zone {
+  position: relative;
   margin-top: 16px;
-  padding: 12px;
-  border: 2px dashed var(--mc, var(--brand));
+  padding: 12px 12px 12px 16px;
+  border: 1px solid var(--mc-soft, var(--brand-soft));
   border-radius: var(--r-md);
-  background: var(--card);
+  background: color-mix(in srgb, var(--mc-soft, var(--brand-soft)) 45%, white);
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: var(--r-md) 0 0 var(--r-md);
+    background: var(--mc, var(--brand));
+  }
 }
 .ext-zone-head {
   display: flex;

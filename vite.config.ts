@@ -23,6 +23,9 @@ export default defineConfig({
   // 只收集 src 下的单元测试,避免 vitest 误跑 Playwright 的 tests/*.spec.ts
   test: {
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    // 全量并行时渲染 ReadingZone 的用例（如 RocketGirlHome）CPU 争抢下会逼近
+    // vitest 默认 5s 超时而单跑只要 2s。给到 15s 消除 CI 偶发红，断言不变。
+    testTimeout: 15000,
   },
   base,
   resolve: {

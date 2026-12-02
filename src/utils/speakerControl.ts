@@ -57,8 +57,11 @@ export function useAnimatedSpeak(
   opts: UseAnimatedSpeakOptions = {}
 ) {
   const [playing, setPlaying] = useState(false)
+  // PACE · Echo：兜底链全失败时置 true，让按钮能显示「没声音，再点一下～」
+  const [failed, setFailed] = useState(false)
   const activeRef = useRef(false)
   const safetyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const failTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const isMounted = useRef(true)
   // 本按钮的「强制停止」函数引用，供其它按钮在点击时调用，从而即时复位旧动画
   const stopSelfRef = useRef<() => void>(() => {})
@@ -69,6 +72,21 @@ export function useAnimatedSpeak(
       safetyTimer.current = null
     }
   }
+  const clearFail = () => {
+    if (failTimer.current) {
+      clearTimeout(failTimer.current)
+      failTimer.current = null
+    }
+  }
+  // 失败提示几秒后自动收起，不常驻打扰；按钮本身即重试入口
+  const flashFailed = useCallback(() => {
+    if (!isMounted.current) return
+    clearFail()
+    setFailed(true)
+    failTimer.current = setTimeout(() => {
+      if (isMounted.current) setFailed(false)
+    }, 2600)
+  }, [])
 
   // 强制结束本按钮：复位动画、停掉可能仍在播放的音频、清空全局引用
   const stopSelf = useCallback(() => {
@@ -105,6 +123,8 @@ export function useAnimatedSpeak(
     // 强制结束上一个发声者（全局唯一），让旧按钮的 ⏸ 立刻变回 🔊
     stopOtherSpeakers(stopSelfRef.current)
 
+    clearFail()
+    setFailed(false)
     activeRef.current = true
     setPlaying(true)
     speakText(text, {
@@ -120,6 +140,7 @@ export function useAnimatedSpeak(
         setPlaying(false)
         clearSpeaker(stopSelfRef.current)
       },
+      onFailure: flashFailed,
     })
     // 安全网：极长朗读（段落/全文）可能远超 12~18s，硬超时若贸然 cancelSpeech
     // 会把正在播放的长音频掐断（表现为「播到一半停」）；故超时只复位按钮动画
@@ -131,17 +152,18 @@ export function useAnimatedSpeak(
     safetyTimer.current = setTimeout(() => {
       if (isMounted.current) resetSelfAnim()
     }, capMs)
-  }, [text, opts.slow, opts.lang, resetSelfAnim])
+  }, [text, opts.slow, opts.lang, resetSelfAnim, flashFailed])
 
   // 离开页面 / 组件卸载时，若本按钮正在发声则立即停止，避免语音残留。
   useEffect(
     () => () => {
       clearSafety()
+      clearFail()
       clearSpeaker(stopSelfRef.current)
       if (activeRef.current) cancelSpeech()
     },
     []
   )
 
-  return { playing, speak }
+  return { playing, failed, speak }
 }

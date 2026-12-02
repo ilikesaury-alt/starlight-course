@@ -140,6 +140,9 @@
 // 但 _theme.scss 的 mixin 在 _hall.scss 之前 @use，且 mixin 内选择器在同一层，
 // 实测单写 `.hall-card` 会被 `column` 吃掉（卡片从 116px 撑到 245px）。
 // 用 `.home-entries.hall .hall-card`（0,3,0）稳定压过它。
+// 兜底白底（单类 0,1,0）：低于下面各模块的 `.xx-home-entry.hall-card`（0,2,0），
+// 只给「没写底色」的卡兜住，避免透出页面骨白背景看起来像缺了一块。
+.hall-card { background: var(--card); }
 .home-entries.hall .hall-card {
   position: relative;
   display: flex;
@@ -154,10 +157,15 @@
   text-decoration: none;
   color: var(--ink);
   overflow: hidden;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  box-shadow: 0 1px 2px rgba(16, 40, 60, 0.04);
+  // PACE · Affordance：可点反馈 = hover 抬升 2px + 按压回弹。
+  // 去掉了旧的常驻阴影（PACE · Paper：无常驻阴影，靠色阶/细边浮起）。
+  transition: transform var(--motion-hover, 150ms) ease;
+  &:hover { transform: translateY(calc(-1 * var(--lift, 2px))); }
   &:active { transform: scale(0.985); }
-  &:hover { box-shadow: 0 4px 14px rgba(16, 40, 60, 0.08); }
+  &:focus-visible {
+    outline: var(--focus-ring, 2px) solid var(--brand-deep);
+    outline-offset: 2px;
+  }
 
   // 满色条：模块身份标记（沿用既有规则，只是加宽到 5px 让大卡更有"脊"）
   &::before {
@@ -169,7 +177,8 @@
   }
 }
 
-// 大 emoji 字标：卡片化最有效的一招 —— 不用图片，一眼认出是哪个模块
+// 入口图标：统一 lucide 线性图标（不再用 emoji 撑视觉，emoji 只留角色位）。
+// 浅底方块 + 同色深字图标 —— 沿用「浅色调底 + 满色条」的模块身份规则。
 .hall-card-glyph {
   flex-shrink: 0;
   display: flex;
@@ -177,10 +186,10 @@
   justify-content: center;
   width: 52px;
   height: 52px;
-  font-size: 30px;
-  line-height: 1;
   border-radius: var(--r-md);
   background: rgba(255, 255, 255, 0.62);
+  color: var(--hall-ink, var(--brand-deep));
+  svg { display: block; }
 }
 
 .hall-card-body { flex: 1; min-width: 0; }
@@ -197,6 +206,9 @@
   font-weight: 800;
   color: var(--hall-ink, var(--brand-deep));
   opacity: 0.85;
+  transition: transform var(--motion-hover, 150ms) ease;
+  // hover 时「继续学 … →」整段轻轻前移，箭头就是「往里走」的暗示
+  .hall-card:hover & { transform: translateX(3px); }
 }
 .hall-due {
   font-size: var(--fs-xs);
@@ -276,6 +288,13 @@
   --hall-hue: var(--green, #34d399);
   --hall-ink: var(--green-deep, #065f46);
 }
+// 绘本桥梁书馆卡：此前漏了底色，直接透出页面背景（看着像缺了一块）。
+// 用品牌浅蓝底 + 蓝色满色条，与相邻的「阅读小故事」靛蓝卡同为蓝系、可区分。
+.bw-home-entry.hall-card {
+  background: var(--brand-tint);
+  --hall-hue: var(--brand);
+  --hall-ink: var(--brand-deep);
+}
 
 // ---------- ② 阅读中卡 ----------
 .hall-reading {
@@ -292,7 +311,7 @@
   gap: 8px;
   min-height: 132px;
   padding: 16px 16px 14px 20px;
-  .hall-card-glyph { width: 40px; height: 40px; font-size: 22px; }
+  .hall-card-glyph { width: 40px; height: 40px; }
   .rd-home-title,
   .bw-home-title {
     font-size: var(--fs-md);
@@ -337,10 +356,14 @@
   border: 1px solid var(--line);
   text-decoration: none;
   color: var(--ink);
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition: transform var(--motion-hover, 150ms) ease,
+    border-color var(--motion-hover, 150ms) ease;
+  &:hover { transform: translateY(calc(-1 * var(--lift, 2px))); border-color: var(--brand); }
   &:active { transform: scale(0.985); }
-  &:hover { border-color: var(--brand); }
-
+  &:focus-visible {
+    outline: var(--focus-ring, 2px) solid var(--brand-deep);
+    outline-offset: 2px;
+  }
   // 带主题色的工具（听写/积木）用浅底 + 左细条，与纯工具（字母表/进度）区分
   &.dt-home-entry,
   &.ab-home-entry,
@@ -356,8 +379,17 @@
 .ma-home-entry { --hall-tool-bg: #e0e7ff; --hall-tool-hue: #4f46e5; }
 .rv-home-entry { --hall-tool-bg: #fef3c7; --hall-tool-hue: #d97706; }
 
-.hall-tool-emoji { font-size: 20px; line-height: 1; flex-shrink: 0; }
-.hall-tool-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+// 工具卡图标（lucide），颜色跟随 --hall-tool-hue 或品牌深字
+.hall-tool-emoji {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--hall-tool-hue, var(--brand-deep));
+  svg { display: block; }
+}
+// flex:1 给 sub 的 ellipsis 留收缩空间
+.hall-tool-body { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
 .dt-home-title,
 .ab-home-title,
 .rw-home-title,
@@ -424,10 +456,56 @@
 // ---------- 窄屏收敛 ----------
 @media (max-width: 620px) {
   .hall-card--main { min-height: 104px; padding: 16px 16px 14px 20px; }
-  .hall-card-glyph { width: 44px; height: 44px; font-size: 26px; }
+  .hall-card-glyph { width: 44px; height: 44px; }
   .hall-card--main .sl-home-title,
   .hall-card--main .cn-home-title,
   .hall-card--main .en3-home-title { font-size: var(--fs-lg); }
   .hall-ring { width: 40px; height: 40px; }
   .hall-heading-note { display: none; } // 窄屏靠标题本身表达，不挤说明
+}
+
+// ============================================================
+//  一次性入场（PACE · Echo 的 dealt moment）—— 仅首页呈现一次
+//  hero → 今日清单 → 分区依次轻升；不随滚动重播、不常驻。
+//  ⚠️ reduced-motion 下必须整组关掉并用 opacity:1 收回：
+//     fill-mode:both 会把动画起点 opacity:0 留在元素上，不覆盖就是空白页。
+// ============================================================
+@keyframes hall-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.home--workbench > .hero--hall,
+.home--workbench > .wb-context-bar,
+.home--workbench > .today-card,
+.home--workbench > .section-title,
+.home--workbench > .sl-level-block,
+.home--workbench > .home-entries {
+  animation: hall-rise var(--moment-once, 420ms) ease-out both;
+}
+.home--workbench > .wb-context-bar { animation-delay: 0.04s; }
+.home--workbench > .today-card { animation-delay: 0.08s; }
+.home--workbench > .section-title { animation-delay: 0.12s; }
+.home--workbench > .sl-level-block { animation-delay: 0.15s; }
+.home--workbench > .home-entries { animation-delay: 0.18s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home--workbench > .hero--hall,
+  .home--workbench > .wb-context-bar,
+  .home--workbench > .today-card,
+  .home--workbench > .section-title,
+  .home--workbench > .sl-level-block,
+  .home--workbench > .home-entries {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  // 可点反馈在 reduced-motion 下也静止，但 hover 的边框/透明度变化保留（只是不位移）
+  .home-entries.hall .hall-card,
+  .home-entries.hall .hall-tool,
+  .hall-card-go,
+  .home--workbench .today-row {
+    transition: none;
+    transform: none !important;
+  }
 }

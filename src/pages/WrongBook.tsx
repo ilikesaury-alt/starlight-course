@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SpeakButton from '../components/SpeakButton'
 import SafeBoundary from '../components/SafeBoundary'
 import ConfirmDialog from '../components/ConfirmDialog'
 import QuizEngine, { type QuizItem, type QuizPickInfo } from '../components/QuizEngine'
 import ModuleFilterChips, { type ModuleFilter } from '../components/ModuleFilterChips'
-import { useCourseStore } from '../store/useCourseStore'
+import { useCourseStore, type WrongWord } from '../store/useCourseStore'
 import { STARLIGHT_THEME } from '../data/starlight'
 import { MODULE_LIST, moduleThemeOf, type ModuleId } from '../data/modules'
 import { moduleThemeVars } from '../utils/theme'
@@ -17,6 +17,7 @@ const mcStyle = moduleThemeVars(STARLIGHT_THEME)
 export default function WrongBook() {
   const wrongWords = useCourseStore((s) => s.wrongWords)
   const removeWrongWord = useCourseStore((s) => s.removeWrongWord)
+  const addWrongWord = useCourseStore((s) => s.addWrongWord)
   const clearWrongWords = useCourseStore((s) => s.clearWrongWords)
   const recordReview = useCourseStore((s) => s.recordReview)
   const addStars = useCourseStore((s) => s.addStars)
@@ -27,6 +28,30 @@ export default function WrongBook() {
   const [quizItems, setQuizItems] = useState<QuizItem[] | null>(null)
   // 一轮重测内已结算的词(en|module),避免同词多模块重复记 SRS
   const settledRef = useRef<Set<string>>(new Set())
+  // 撤销:点「掌握」删词后给 3s 撤销窗口,防孩子误触即永久丢错题记录。
+  // 只恢复错题本记录;SRS 升盒不回滚(孩子确实答对了一次)。
+  const [undoWord, setUndoWord] = useState<WrongWord | null>(null)
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearUndoTimer = useCallback(() => {
+    if (undoTimer.current) {
+      clearTimeout(undoTimer.current)
+      undoTimer.current = null
+    }
+  }, [])
+  useEffect(() => () => clearUndoTimer(), [clearUndoTimer])
+  const masterWord = (w: WrongWord) => {
+    removeWrongWord(w.en, w.module)
+    recordReview(w.en, true, w.module)
+    clearUndoTimer()
+    setUndoWord(w)
+    undoTimer.current = setTimeout(() => setUndoWord(null), 3000)
+  }
+  const undoMaster = () => {
+    if (!undoWord) return
+    addWrongWord(undoWord)
+    clearUndoTimer()
+    setUndoWord(null)
+  }
 
   const list = filter === 'all' ? wrongWords : wrongWords.filter((w) => w.module === filter)
 
@@ -126,11 +151,7 @@ export default function WrongBook() {
                     <button
                       type="button"
                       className="mastery-btn mastered"
-                      onClick={() => {
-                        removeWrongWord(w.en, w.module)
-                        // 同步 SRS:答对一次,升盒,避免今日复习反复考
-                        recordReview(w.en, true, w.module)
-                      }}
+                      onClick={() => masterWord(w)}
                     >
                       ✅ 掌握
                     </button>
@@ -138,6 +159,16 @@ export default function WrongBook() {
                 </div>
               ))}
             </div>
+
+            {/* PACE · 防误触：删词后给 3s 撤销窗口，童语提示，按钮大且好点 */}
+            {undoWord && (
+              <div className="wb-undo" role="status">
+                <span>✅ 已掌握「{undoWord.en}」</span>
+                <button type="button" className="btn btn--sun" onClick={undoMaster}>
+                  ↩️ 撤销
+                </button>
+              </div>
+            )}
 
             <div style={{ textAlign: 'center', marginTop: '22px', display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
               <button

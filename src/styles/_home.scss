@@ -189,6 +189,11 @@
   overflow: hidden;
   transition: var(--ease);
   @include press(0.985);
+  // PACE · Affordance：键盘焦点环（纯 a11y 增强，对所有入口卡生效，零副陪用）
+  &:focus-visible {
+    outline: var(--focus-ring, 2px) solid var(--mc, var(--brand));
+    outline-offset: 2px;
+  }
   // 满色只出现在这根 4px 色条上：模块的身份标记，不是装饰
   &::before {
     content: '';
@@ -198,6 +203,34 @@
     background: var(--mc, var(--brand));
   }
 }
+
+// PACE · Affordance：BookHome 族（语文 / RG / FG / Winnie / Frog）入口卡。
+// 这一族是真正的「白底圆角卡」；StarlightHome / Eng3aHome 已被各自作用域
+// 压成分隔线列表行，不在此列 —— 故把 hover 抬升 / 箭头前移 / 图标浅底块
+// 限定在 .book-home-grid，避免列表行 hover 时与分隔线错位。
+.book-home-grid .module-card {
+  transition: transform var(--motion-hover, 150ms) ease,
+    border-color var(--motion-hover, 150ms) ease;
+  &:hover {
+    transform: translateY(calc(-1 * var(--lift, 2px)));
+    border-color: var(--mc, var(--brand));
+  }
+  .module-arrow { transition: transform var(--motion-hover, 150ms) ease; }
+  &:hover .module-arrow { transform: translateX(2px); }
+}
+// 裸 emoji 缩进浅底方块（沿用首页 / BookWall 的角色位规则）；emoji 本身保留
+.book-home-grid .module-emoji {
+  border-radius: var(--r-md);
+  background: var(--mc-soft, var(--brand-soft));
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-home-grid .module-card,
+  .book-home-grid .module-arrow {
+    transition: none;
+    transform: none !important;
+  }
+}
+
 .module-emoji {
   font-size: 30px;
   width: 40px;
@@ -496,8 +529,14 @@ a.lesson-link {
   margin-top: 8px;
   text-decoration: none;
   color: var(--ink);
-  transition: transform 0.15s;
+  // PACE · Affordance：这一行是可点链接，hover 抬升 2px + 焦点环
+  transition: transform var(--motion-hover, 150ms) ease;
+  &:hover { transform: translateY(calc(-1 * var(--lift, 2px))); }
   &:active { transform: scale(0.985); }
+  &:focus-visible {
+    outline: var(--focus-ring, 2px) solid var(--brand-deep);
+    outline-offset: 2px;
+  }
 }
 .today-emoji { font-size: 22px; line-height: 1; }
 .today-body { flex: 1; min-width: 0; }
