@@ -16,6 +16,7 @@ import { pickLang } from '../utils/lang'
 import { moduleThemeVars } from '../utils/theme'
 import { quizStars, isPassed } from '../utils/stars'
 import { mixReviewQueue } from '../utils/reviewQueue'
+import { DAILY_REVIEW_CAP } from '../data/dailyPlan'
 
 // 建一份 en → 内容元信息的索引,供卡片渲染时取 emoji/zh/ipa（单词和句型都索引）。
 // 故事类模块词表经 load() 动态加载,因此索引为异步构建;组件在 ready 前不进入会话。
@@ -112,9 +113,11 @@ export default function SmartReview() {
   // 默认选中第一个模块(主课),「全部」在智能复习页已隐藏,改为按模块逐一复习
   const [filter, setFilter] = useState<ModuleFilter>('starlight')
   // 拍快照：进入页面/切换模块时一次性确定本次复习队列，避免复习过程中队列抖动
-  // 先取全部到期卡片再按配额编排：句子框架卡必须留到席，否则会被数百张单词卡淹没
+  // 先取全部到期卡片再按配额编排：句子框架卡必须留到席，否则会被数百张单词卡淹没。
+  // 配额用 DAILY_REVIEW_CAP（40），与每日节律的承诺一致——原来写死 20 会让
+  // 首页说「今天复习 40 张」、点进来只给 20 张，今日任务口径对不上。
   const loadQueue = (f: ModuleFilter) =>
-    mixReviewQueue(getDueCards(undefined, f === 'all' ? undefined : f), 20)
+    mixReviewQueue(getDueCards(undefined, f === 'all' ? undefined : f), DAILY_REVIEW_CAP)
   const [queue, setQueue] = useState<SrsCard[]>(() => loadQueue('starlight'))
   const [idx, setIdx] = useState(0)
   const [revealed, setRevealed] = useState(false)
