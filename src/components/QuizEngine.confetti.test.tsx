@@ -4,7 +4,7 @@
  * 锁定两件事：全对 → 挂载彩纸；有错 → 不挂载（不能给错的庆祝）。
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render } from '@testing-library/react'
 import QuizEngine, { type QuizItem } from './QuizEngine'
 
 vi.mock('@/utils/speak', () => ({ speakText: vi.fn() }))
