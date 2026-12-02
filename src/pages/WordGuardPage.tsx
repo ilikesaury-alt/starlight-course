@@ -1,17 +1,28 @@
-// 单词守卫战 /word-guard
-// 独立游戏化练习：看中文选英文，答对种守卫击退迷糊怪，答错敌人前进一格。
-// 接线：每题 recordActivity('practice') → 周报；错词 addWrongWord(module='wordguard') → 错题本；
+// 单词守卫战 /word-guard —— 真·实时塔防
+// 敌人持续推进 / 植物自动射击 / 阳光可收 / 答题才能种植（答题时游戏暂停）。
+// 接线：recordActivity('practice') → 周报；错词 addWrongWord(wordguard) → 错题本；
 //      结算 addStars(quizStars)。刻意不调 recordReview —— 不进 SRS 复习队列。
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, RotateCcw, ShieldCheck } from 'lucide-react'
+// 游戏逻辑在 wordGuardEngine（纯函数），本页只管 rAF 循环与交互。
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, RotateCcw, ShieldCheck, Sun } from 'lucide-react'
 import { useCourseStore } from '@/store/useCourseStore'
-import { collectLessonWords, buildRound } from '@/data/wordGuard'
+import { collectLessonWords, type WordGuardQuestion } from '@/data/wordGuard'
+import {
+  createWorld, tickWorld, addPlant, collectSun, consumeQuestion, canPlant, waveOf,
+  PLANTS, ENEMIES, ROWS, COLS, type World, type PlantType, type WorldStatus,
+} from '@/data/wordGuardEngine'
 import { quizStars } from '@/utils/stars'
 import SpeakButton from '@/components/SpeakButton'
 import Confetti from '@/components/Confetti'
 
 type Phase = 'setup' | 'play' | 'report'
+
+interface PendingCell {
+  type: PlantType
+  row: number
+  col: number
+}
 
 export default function WordGuardPage() {
   const lessonCompleted = useCourseStore((s) => s.lessonCompleted)
@@ -19,71 +30,165 @@ export default function WordGuardPage() {
   const addWrongWord = useCourseStore((s) => s.addWrongWord)
   const addStars = useCourseStore((s) => s.addStars)
 
-  const [seed, setSeed] = useState(() => Date.now())
-  const [phase, setPhase] = useState<Phase>('setup')
-  const [cursor, setCursor] = useState(0)
-  const [correctCount, setCorrectCount] = useState(0)
-  const [energy, setEnergy] = useState(3)
-  const [picked, setPicked] = useState<number | null>(null)
-  const [answered, setAnswered] = useState(false)
-  const [enemyStep, setEnemyStep] = useState(0)
-  const [planted, setPlanted] = useState(0)
+  const [params] = useSearchParams()
+  const testFast = params.get('wgtest') === '1'
+  const testWin = params.get('wgtest') === 'win'
 
-  const questions = useMemo(
-    () => buildRound(collectLessonWords(lessonCompleted), seed, 10),
-    [lessonCompleted, seed],
-  )
-  const q = questions[cursor]
-  const total = questions.length
-  const isCorrect = picked !== null && picked === q?.answer
+  const [phase, setPhase] = useState<Phase>('setup')
+  const [render, setRender] = useState<World | null>(null)
+  const [selected, setSelected] = useState<PlantType | null>(null)
+  const [pending, setPending] = useState<PendingCell | null>(null)
+  const [question, setQuestion] = useState<WordGuardQuestion | null>(null)
+  const [quizPicked, setQuizPicked] = useState<number | null>(null)
+  const [quizWrong, setQuizWrong] = useState(false)
+  const [correctCount, setCorrectCount] = useState(0)
+  const [answerCount, setAnswerCount] = useState(0)
+  const [settledStars, setSettledStars] = useState(0)
+  const [finalStatus, setFinalStatus] = useState<WorldStatus>('playing')
+
+  const worldRef = useRef<World | null>(null)
+  const pausedRef = useRef(false)
+  const selectedRef = useRef<PlantType | null>(null)
+  const frameRef = useRef<number | null>(null)
+  // 计数镜像：rAF 循环读它结算，避免因依赖 state 而重启循环或读到旧值
+  const countsRef = useRef({ correct: 0, answer: 0 })
+
+  const pool = useMemo(() => collectLessonWords(lessonCompleted), [lessonCompleted])
+
+  useEffect(() => {
+    selectedRef.current = selected
+  }, [selected])
 
   const start = () => {
-    setSeed(Date.now())
-    setCursor(0)
+    const w = createWorld(pool, Date.now(), { fast: testFast, winTest: testWin })
+    worldRef.current = w
+    setRender(w)
     setCorrectCount(0)
-    setEnergy(3)
-    setPicked(null)
-    setAnswered(false)
-    setEnemyStep(0)
-    setPlanted(0)
+    setAnswerCount(0)
+    countsRef.current = { correct: 0, answer: 0 }
+    setSelected(null)
+    setPending(null)
+    setQuestion(null)
+    setQuizPicked(null)
+    setQuizWrong(false)
+    pausedRef.current = false
     setPhase('play')
   }
 
-  const pick = (i: number) => {
-    if (answered || !q) return
-    setPicked(i)
-    setAnswered(true)
+  // rAF 主循环：所有权威状态走 ref，避免闭包陷阱
+  useEffect(() => {
+    if (phase !== 'play') return
+    let last = performance.now()
+    const loop = (now: number) => {
+      const dt = (now - last) / 1000
+      last = now
+      const w = worldRef.current
+      if (w && !pausedRef.current && w.status === 'playing') {
+        const next = tickWorld(w, dt)
+        worldRef.current = next
+        setRender(next)
+        if (next.status !== 'playing') {
+          setFinalStatus(next.status)
+          const earned = quizStars(countsRef.current.correct, countsRef.current.answer)
+          setSettledStars(earned)
+          setPhase('report')
+          addStars(earned)
+          return
+        }
+      }
+      frameRef.current = requestAnimationFrame(loop)
+    }
+    frameRef.current = requestAnimationFrame(loop)
+    return () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
+    }
+  }, [phase, addStars])
+
+  // 点植物卡（选中或取消）
+  const chooseCard = (type: PlantType) => {
+    const w = worldRef.current
+    if (!w || !canPlant(w, type)) return
+    setSelected((cur) => (cur === type ? null : type))
+  }
+
+  // 点草坪格：阳光够 → 出题并暂停
+  const chooseCell = (row: number, col: number) => {
+    const w = worldRef.current
+    const type = selectedRef.current
+    if (!w || !type || !canPlant(w, type)) return
+    if (w.plants.some((p) => p.row === row && p.col === col)) return
+    const r = consumeQuestion(w)
+    worldRef.current = r.world
+    setQuestion(r.question)
+    setPending({ type, row, col })
+    setQuizPicked(null)
+    setQuizWrong(false)
+    pausedRef.current = true
+  }
+
+  // 答题：答对种下植物、恢复战斗；答错记录错词、允许重试
+  const answer = (i: number) => {
+    if (!question || !pending || quizPicked !== null) return
+    const w = worldRef.current
+    if (!w) return
+    const correct = i === question.answer
+    setQuizPicked(i)
+    setAnswerCount((n) => n + 1)
+    countsRef.current.answer += 1
     recordActivity('practice', 'wordguard')
-    if (i === q.answer) {
+    if (correct) {
       setCorrectCount((n) => n + 1)
-      setPlanted((n) => n + 1)
-      setEnemyStep(0)
+      countsRef.current.correct += 1
+      const next = addPlant(w, pending.type, pending.row, pending.col)
+      worldRef.current = next
+      setRender(next)
+      setQuestion(null)
+      setPending(null)
+      setSelected(null)
+      selectedRef.current = null
+      pausedRef.current = false
     } else {
-      setEnergy((n) => Math.max(0, n - 1))
-      setEnemyStep((n) => Math.min(3, n + 1))
+      setQuizWrong(true)
       addWrongWord({
-        en: q.en,
-        zh: q.zh,
-        emoji: q.emoji,
+        en: question.en,
+        zh: question.zh,
+        emoji: question.emoji,
         from: '单词守卫战',
         module: 'wordguard',
       })
     }
   }
 
-  const next = () => {
-    if (cursor + 1 >= total) {
-      addStars(quizStars(correctCount, total))
-      setPhase('report')
-      return
-    }
-    setCursor((n) => n + 1)
-    setPicked(null)
-    setAnswered(false)
-    setEnemyStep(0)
+  // 答错后「再试一次」：重新出一道题，仍暂停
+  const retry = () => {
+    const w = worldRef.current
+    if (!w) return
+    const r = consumeQuestion(w)
+    worldRef.current = r.world
+    setQuestion(r.question)
+    setQuizPicked(null)
+    setQuizWrong(false)
   }
 
-  const stars = quizStars(correctCount, total)
+  // 放弃种植：恢复战斗
+  const giveUp = () => {
+    setQuestion(null)
+    setPending(null)
+    setQuizPicked(null)
+    setQuizWrong(false)
+    pausedRef.current = false
+  }
+
+  const collect = (id: number) => {
+    const w = worldRef.current
+    if (!w) return
+    const next = collectSun(w, id)
+    worldRef.current = next
+    setRender(next)
+  }
+
+  const w = render
+  const stars = settledStars
 
   return (
     <div className="word-guard wg-sheet">
@@ -92,18 +197,18 @@ export default function WordGuardPage() {
           <ArrowLeft size={20} strokeWidth={1.9} /> 返回首页
         </Link>
         <h1 className="wg-title">🛡️ 单词守卫战</h1>
-        <p className="wg-sub">看中文，选出英文——种下守卫，击退迷糊怪！</p>
+        <p className="wg-sub">选守卫 → 点草坪 → 答对单词题就能种下它，守住基地！</p>
       </header>
 
       {phase === 'setup' && (
         <section className="wg-setup">
           <div className="wg-setup-card">
-            <div className="wg-setup-emoji" aria-hidden="true">🌻👾</div>
-            <p>迷糊怪正朝单词星球飞来。读一读中文，选对英文就能种下守卫把它赶走！</p>
+            <div className="wg-setup-emoji" aria-hidden="true">🌱🌰❄️ 👾</div>
+            <p>迷糊怪要来偷单词星球啦！三种守卫各显神通：<b>豌豆</b>远射、<b>坚果</b>挡路、<b>冰豆</b>减速。</p>
             <ul className="wg-rules">
-              <li>✅ 答对：种下一株守卫，迷糊怪后退</li>
-              <li>💪 答错：显示正确答案，迷糊怪前进一格</li>
-              <li>🌟 一共 10 关，答得越好星星越多</li>
+              <li>☀️ 先收阳光，点守卫卡片，再点草坪空格</li>
+              <li>📝 答对单词题才能种下守卫（答题时游戏暂停）</li>
+              <li>❤️ 守住 5 波、别让 3 颗心掉光就赢啦</li>
             </ul>
             <button type="button" className="wg-start-btn" onClick={start}>
               开始守卫 <span aria-hidden="true">→</span>
@@ -112,94 +217,169 @@ export default function WordGuardPage() {
         </section>
       )}
 
-      {phase === 'play' && q && (
+      {phase === 'play' && w && (
         <section className="wg-play">
-          <div className="wg-status">
-            <span className="wg-progress" data-testid="wg-progress">第 {cursor + 1} / {total} 关</span>
-            <span className="wg-energy" aria-label={`剩余能量 ${energy}`}>
-              能量 {'❤️'.repeat(energy)}{'🖤'.repeat(3 - energy)}
+          <div className="wg-status" data-testid="wg-world">
+            <span className="wg-lives" aria-label={`剩余生命 ${w.lives}`}>
+              {'❤️'.repeat(w.lives)}{'🖤'.repeat(3 - w.lives)}
             </span>
-            <span className="wg-score">已种下 {planted} 株守卫</span>
+            <span className="wg-sun"><Sun size={16} strokeWidth={2} /> {w.sun}</span>
+            <span className="wg-wave" data-testid="wg-wave">第 {waveOf(w)} / 5 波</span>
+            <span className="wg-score">击退 {w.kills}</span>
           </div>
 
-          <div className="wg-battle" aria-hidden="true">
-            <div className="wg-lanes">
-              {[0, 1, 2].map((lane) => (
-                <div className="wg-lane" key={lane}>
-                  <span className="wg-guard">🌱</span>
-                  <span className="wg-grass" />
-                  {lane === 1 && (
-                    <span
-                      className={`wg-enemy wg-enemy--step${answered && !isCorrect ? enemyStep : 0}${answered && isCorrect ? ' is-defeated' : ''}`}
-                    >
-                      {answered && isCorrect ? q.emoji : '👾'}
-                    </span>
-                  )}
-                </div>
-              ))}
+          <div className="wg-field" data-testid="wg-field">
+            {/* 3 轨 × 7 格 草坪网格 */}
+            <div className="wg-grid">
+              {Array.from({ length: ROWS }, (_, r) =>
+                Array.from({ length: COLS }, (_, c) => (
+                  <button
+                    type="button"
+                    key={`${r}-${c}`}
+                    className={`wg-cell${selected ? ' is-target' : ''}`}
+                    aria-label={`第 ${r + 1} 行第 ${c + 1} 格`}
+                    onClick={() => chooseCell(r, c)}
+                  />
+                )),
+              )}
             </div>
+
+            {/* 植物（绝对定位） */}
+            {w.plants.map((p) => (
+              <span
+                key={p.id}
+                className="wg-plant"
+                data-testid="wg-plant"
+                title={`${PLANTS[p.type].label} ${Math.ceil(p.hp)}/${p.maxHp}`}
+                style={{ left: `${(p.x / COLS) * 100}%`, top: `${(p.row / ROWS) * 100}%` }}
+              >
+                {PLANTS[p.type].emoji}
+                {p.hp < p.maxHp && <span className="wg-hpbar"><i style={{ width: `${(p.hp / p.maxHp) * 100}%` }} /></span>}
+              </span>
+            ))}
+
+            {/* 敌人 */}
+            {w.enemies.map((e) => (
+              <span
+                key={e.id}
+                className={`wg-enemy${e.slowUntil > w.time ? ' is-slow' : ''}`}
+                data-testid="wg-enemy"
+                title={`${ENEMIES[e.type].label} ${Math.ceil(e.hp)}/${e.maxHp}`}
+                style={{ left: `${(e.x / COLS) * 100}%`, top: `${(e.row / ROWS) * 100}%` }}
+              >
+                {ENEMIES[e.type].emoji}
+                <span className="wg-hpbar"><i style={{ width: `${Math.max(0, (e.hp / e.maxHp) * 100)}%` }} /></span>
+              </span>
+            ))}
+
+            {/* 子弹 */}
+            {w.bullets.map((b) => (
+              <span
+                key={b.id}
+                className={`wg-bullet${b.ice ? ' is-ice' : ''}`}
+                style={{ left: `${(b.x / COLS) * 100}%`, top: `${(b.row / ROWS) * 100}%` }}
+              />
+            ))}
+
+            {/* 阳光（点击收集） */}
+            {w.suns.map((s) => (
+              <button
+                type="button"
+                key={s.id}
+                className="wg-sun-drop"
+                data-testid="wg-sun"
+                aria-label="收集阳光"
+                onClick={() => collect(s.id)}
+                style={{ left: `${(s.x / COLS) * 100}%`, top: `${(s.row / ROWS) * 100}%` }}
+              >
+                ☀️
+              </button>
+            ))}
           </div>
 
-          <div className="wg-task">
-            <div className="wg-prompt">
-              <span className="wg-prompt-label">哪个是</span>
-              <span className="wg-prompt-zh" data-testid="wg-enemy">{q.zh}</span>
-              <span className="wg-prompt-label">？</span>
-            </div>
+          {/* 植物卡 */}
+          <div className="wg-cards">
+            {(Object.keys(PLANTS) as PlantType[]).map((type) => {
+              const spec = PLANTS[type]
+              const affordable = canPlant(w, type)
+              return (
+                <button
+                  type="button"
+                  key={type}
+                  data-testid={`wg-card-${type}`}
+                  className={`wg-card${selected === type ? ' is-selected' : ''}${!affordable ? ' is-disabled' : ''}`}
+                  aria-pressed={selected === type}
+                  disabled={!affordable}
+                  onClick={() => chooseCard(type)}
+                >
+                  <span className="wg-card-emoji">{spec.emoji}</span>
+                  <span className="wg-card-name">{spec.label}</span>
+                  <span className="wg-card-cost"><Sun size={13} strokeWidth={2} /> {spec.cost}</span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="wg-hint">
+            {selected ? `已选 ${PLANTS[selected].label}，点草坪空格放下它` : '先点一张守卫卡，再点草坪空格'}
+          </p>
+        </section>
+      )}
+
+      {/* 答题弹窗（游戏暂停） */}
+      {phase === 'play' && question && pending && (
+        <div className="wg-quiz" data-testid="wg-quiz" role="dialog" aria-label="单词题">
+          <div className="wg-quiz-card">
+            <p className="wg-quiz-tag">📝 答对才能种下 {PLANTS[pending.type].label}</p>
+            <p className="wg-quiz-prompt">
+              「<b>{question.zh}</b>」是哪个英文？
+            </p>
             <div className="wg-options" role="group" aria-label="选择英文单词">
-              {q.options.map((opt, i) => {
-                const chosen = picked === i
-                const showRight = answered && i === q.answer
-                const showWrong = answered && chosen && i !== q.answer
+              {question.options.map((opt, i) => {
+                const chosen = quizPicked === i
+                const showRight = quizPicked !== null && i === question.answer
+                const showWrong = chosen && quizWrong && i !== question.answer
                 return (
                   <button
                     type="button"
                     key={opt}
                     data-testid="wg-choice"
                     className={`wg-choice${showRight ? ' is-right' : ''}${showWrong ? ' is-wrong' : ''}`}
-                    disabled={answered}
-                    onClick={() => pick(i)}
+                    disabled={quizPicked !== null}
+                    onClick={() => answer(i)}
                   >
                     {opt}
                   </button>
                 )
               })}
             </div>
-          </div>
-
-          {answered && (
-            <div
-              className={`wg-feedback${isCorrect ? ' is-correct' : ' is-wrong'}`}
-              data-testid="wg-feedback"
-              role="status"
-            >
-              <div className="wg-feedback-main">
-                <span aria-hidden="true">{isCorrect ? '🎉' : '💪'}</span>
-                <strong>{isCorrect ? '答对啦，守卫出击！' : `再记一记：${q.zh} 是 ${q.en}`}</strong>
-                {isCorrect && <SpeakButton text={q.en} />}
+            {quizPicked !== null && quizWrong && (
+              <div className="wg-quiz-feedback" data-testid="wg-quiz-feedback" role="status">
+                <p>再记一记：「{question.zh}」是 <b>{question.en}</b></p>
+                <SpeakButton text={question.en} />
+                <div className="wg-quiz-actions">
+                  <button type="button" className="wg-retry-btn" onClick={retry}>再试一次</button>
+                  <button type="button" className="wg-giveup-btn" onClick={giveUp}>放弃这次</button>
+                </div>
               </div>
-              <button type="button" className="wg-next-btn" data-testid="wg-next" onClick={next}>
-                {cursor + 1 >= total ? '看看成绩' : '下一关'} <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          )}
-        </section>
+            )}
+          </div>
+        </div>
       )}
 
       {phase === 'report' && (
         <section className="wg-result" data-testid="wg-result">
-          {correctCount === total && <Confetti />}
+          {finalStatus === 'won' && <Confetti />}
           <div className="wg-result-card">
             <div className="wg-result-badge">
               <ShieldCheck size={32} strokeWidth={1.8} />
             </div>
-            <h2>{correctCount === total ? '完美守卫！' : '守卫得不错！'}</h2>
+            <h2>{finalStatus === 'won' ? '基地守住啦！' : '再来一次吧！'}</h2>
             <p className="wg-result-stars" data-testid="wg-stars" aria-label={`获得 ${stars} 颗星`}>
               {'★'.repeat(stars)}{'☆'.repeat(5 - stars)}
             </p>
             <p className="wg-result-detail">
-              10 关里答对 <strong>{correctCount}</strong> 关
-              {correctCount < total && ' · 错词已收进错题本，可以去复习啦'}
+              答对 {correctCount} / {answerCount} 题 · 击退 {w?.kills ?? 0} 只迷糊怪
+              {answerCount > correctCount && ' · 错词已收进错题本'}
             </p>
             <div className="wg-result-actions">
               <button type="button" className="wg-start-btn" onClick={start}>

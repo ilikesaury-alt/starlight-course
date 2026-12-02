@@ -1,4 +1,4 @@
-// 单词守卫战 /word-guard —— PACE 纸页独立练习页
+// 单词守卫战 · 真·实时塔防战场（PACE 纸页独立页）
 // 所有规则挂在 .word-guard / .wg- 作用域，不改共享类；动效自带 reduced-motion 收尾。
 @use 'mixins' as *;
 
@@ -6,24 +6,17 @@
   @include paper-sheet;
   --wg-hue: #16a34a;
   --wg-soft: #dcfce7;
+  --wg-ink: #14532d;
   max-width: 720px;
   margin: 12px auto;
 }
 
-// 页头
 .wg-head { text-align: center; }
 .wg-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--brand-deep);
-  font-size: 14px;
-  text-decoration: none;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 6px 14px;
-  background: var(--card);
-  transition: transform 150ms;
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--brand-deep); font-size: 14px; text-decoration: none;
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px;
+  background: var(--card); transition: transform 150ms;
   &:hover { transform: translateY(-2px); }
   &:focus-visible { @include focus-ring(var(--wg-hue)); }
 }
@@ -32,132 +25,138 @@
 
 // 开始卡
 .wg-setup-card {
-  text-align: center;
-  background: var(--wg-soft);
-  border: 1px solid var(--wg-hue);
-  border-radius: 16px;
-  padding: 24px 20px;
-  margin-top: 16px;
+  text-align: center; background: var(--wg-soft);
+  border: 1px solid var(--wg-hue); border-radius: 16px; padding: 24px 20px; margin-top: 16px;
 }
-.wg-setup-emoji { font-size: 48px; line-height: 1.2; margin-bottom: 8px; }
+.wg-setup-emoji { font-size: 44px; line-height: 1.2; margin-bottom: 8px; }
 .wg-setup-card p { font-size: 16px; line-height: 1.6; margin: 8px 0 16px; }
-.wg-rules {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 20px;
-  text-align: left;
-  max-width: 380px;
-  margin-inline: auto;
-  li { font-size: 15px; line-height: 1.9; }
-}
+.wg-rules { list-style: none; padding: 0; margin: 0 auto 20px; max-width: 400px; text-align: left; li { font-size: 15px; line-height: 1.9; } }
 
 .wg-start-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 26px;
-  font-size: 16px;
-  font-weight: 700;
-  color: #fff;
-  background: var(--wg-hue);
-  border: none;
-  border-radius: 14px;
-  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 10px 26px; font-size: 16px; font-weight: 700;
+  color: #fff; background: var(--wg-hue); border: none; border-radius: 14px; cursor: pointer;
   transition: transform 120ms;
   &:hover { transform: translateY(-2px); }
   &:active { transform: scale(0.97); }
   &:focus-visible { @include focus-ring(var(--wg-hue)); }
 }
 
-// 战场状态条
+// 状态条
 .wg-status {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 16px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--brand-deep);
-  margin: 14px 0 8px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 14px; font-size: 15px; font-weight: 700; color: var(--wg-ink);
+  margin: 12px 0 8px;
+  span { display: inline-flex; align-items: center; gap: 4px; }
 }
-.wg-progress { color: var(--wg-hue); }
+.wg-sun { color: #b45309; }
+.wg-wave { color: var(--wg-hue); }
 
-// 三条草坪（纯装饰）
-.wg-battle {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+// 战场（3 轨 × 7 格）
+.wg-field {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 7 / 3;
+  border: 3px solid #86efac;
   border-radius: 14px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-}
-.wg-lanes { display: flex; flex-direction: column; gap: 6px; }
-.wg-lane {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 42px;
-  border-radius: 10px;
-  background: repeating-linear-gradient(90deg, #dcfce7 0 40px, #bbf7d0 40px 80px);
+  background: #dcfce7;
   overflow: hidden;
+  box-shadow: inset 0 0 0 1px #bbf7d0;
 }
-.wg-guard {
-  position: relative;
-  z-index: 1;
-  font-size: 26px;
-  margin-left: 8px;
+.wg-grid {
+  position: absolute; inset: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+}
+.wg-cell {
+  border: 1px dashed #86efac;
+  background: transparent;
+  cursor: default;
+  transition: background 120ms;
+  &.is-target { cursor: pointer; &:hover { background: rgba(22, 163, 74, 0.16); } }
+  &:focus-visible { @include focus-ring(var(--wg-hue)); }
+}
+.wg-grid > .wg-cell:nth-child(odd) { background: rgba(255, 255, 255, 0.18); }
+
+// 场上实体：left/top 由引擎驱动（百分比），中心对齐
+.wg-plant, .wg-enemy, .wg-bullet, .wg-sun-drop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 2;
+}
+.wg-plant {
+  font-size: clamp(20px, 4.2vw, 34px);
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.15));
   animation: wg-sway 2.4s ease-in-out infinite;
 }
-.wg-grass { flex: 1; }
 .wg-enemy {
-  position: absolute;
-  right: 10px;
-  font-size: 28px;
-  transition: right 300ms ease;
-  animation: wg-hop 1.2s ease-in-out infinite;
-  &.wg-enemy--step1 { right: 30%; }
-  &.wg-enemy--step2 { right: 52%; }
-  &.wg-enemy--step3 { right: 74%; }
-  &.is-defeated {
-    animation: wg-pop 400ms ease forwards;
-    right: 90%;
-    opacity: 0;
-  }
+  font-size: clamp(20px, 4.2vw, 34px);
+  animation: wg-hop 0.9s ease-in-out infinite;
+  &.is-slow { filter: hue-rotate(160deg) brightness(1.1); animation-duration: 1.8s; }
+}
+.wg-bullet {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: #65a30d; border: 2px solid #fff;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.2);
+  z-index: 3;
+  &.is-ice { background: #38bdf8; }
+}
+.wg-sun-drop {
+  pointer-events: auto;
+  font-size: clamp(22px, 4vw, 30px);
+  background: none; border: none; cursor: pointer;
+  animation: wg-sway 2s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px #fde047);
+  &:focus-visible { @include focus-ring(#f59e0b); }
+}
+// 血条
+.wg-hpbar {
+  position: absolute; left: 12%; right: 12%; bottom: -4px; height: 4px;
+  background: rgba(0, 0, 0, 0.25); border-radius: 2px; overflow: hidden;
+  i { display: block; height: 100%; background: #ef4444; transition: width 150ms; }
 }
 
-// 题目区
-.wg-task { text-align: center; }
-.wg-prompt {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
+// 植物卡
+.wg-cards {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px;
 }
-.wg-prompt-label { font-size: 16px; color: #6b7280; }
-.wg-prompt-zh {
-  font-size: 30px;
-  font-weight: 800;
-  color: var(--brand-deep);
+.wg-card {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-height: 78px; padding: 8px 4px;
+  background: var(--card); border: 2px solid var(--line); border-radius: 14px;
+  cursor: pointer; transition: transform 120ms, border-color 120ms;
+  &:hover:not(:disabled) { transform: translateY(-2px); }
+  &:active:not(:disabled) { transform: scale(0.97); }
+  &:focus-visible { @include focus-ring(var(--wg-hue)); }
+  &.is-selected { border-color: var(--wg-hue); background: var(--wg-soft); }
+  &.is-disabled { opacity: 0.45; cursor: not-allowed; }
 }
-.wg-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  max-width: 480px;
-  margin: 0 auto;
+.wg-card-emoji { font-size: 26px; line-height: 1.1; }
+.wg-card-name { font-size: 13px; font-weight: 800; color: var(--ink); }
+.wg-card-cost { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: #b45309; font-weight: 700; }
+.wg-hint { text-align: center; font-size: 13px; color: #6b7280; margin: 10px 0 0; }
+
+// 答题弹窗（游戏暂停时的遮罩）
+.wg-quiz {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(15, 23, 42, 0.45);
+  padding: 20px;
 }
+.wg-quiz-card {
+  width: min(100%, 440px);
+  background: var(--card); border-radius: 20px; padding: 24px 20px;
+  text-align: center; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+  animation: wg-pop 260ms ease;
+}
+.wg-quiz-tag { font-size: 14px; color: var(--wg-hue); font-weight: 700; margin: 0 0 12px; }
+.wg-quiz-prompt { font-size: 20px; color: var(--ink); margin: 0 0 18px; b { font-size: 26px; color: var(--wg-ink); } }
+.wg-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .wg-choice {
-  min-height: 54px;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--ink);
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  cursor: pointer;
+  min-height: 54px; font-size: 17px; font-weight: 700; color: var(--ink);
+  background: var(--card); border: 2px solid var(--line); border-radius: 14px; cursor: pointer;
   transition: transform 120ms, background 120ms;
   &:hover:not(:disabled) { transform: translateY(-2px); background: var(--wg-soft); }
   &:active:not(:disabled) { transform: scale(0.97); }
@@ -166,83 +165,37 @@
   &.is-wrong { background: #fef2f2; border-color: #ef4444; color: #b91c1c; }
   &:disabled { cursor: default; }
 }
-
-// 反馈条
-.wg-feedback {
-  margin-top: 16px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: #f8fafc;
-  border: 1px solid var(--line);
-  text-align: center;
-  animation: wg-slide 200ms ease;
-  &.is-correct { background: #f0fdf4; border-color: #86efac; }
-  &.is-wrong { background: #fff7ed; border-color: #fed7aa; }
+.wg-quiz-feedback {
+  margin-top: 16px; padding: 14px; border-radius: 14px;
+  background: #fff7ed; border: 1px solid #fed7aa; font-size: 16px;
+  p { margin: 0 0 10px; }
 }
-.wg-feedback-main {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 16px;
-  margin-bottom: 10px;
+.wg-quiz-actions { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+.wg-retry-btn, .wg-giveup-btn {
+  min-height: 40px; padding: 8px 18px; font-size: 14px; font-weight: 700;
+  border-radius: 12px; cursor: pointer;
 }
-.wg-next-btn {
-  min-height: 44px;
-  padding: 8px 22px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #fff;
-  background: var(--wg-hue);
-  border: none;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: transform 120ms;
-  &:hover { transform: translateY(-2px); }
-  &:focus-visible { @include focus-ring(var(--wg-hue)); }
-}
+.wg-retry-btn { color: #fff; background: var(--wg-hue); border: none; }
+.wg-giveup-btn { color: #6b7280; background: var(--card); border: 1px solid var(--line); }
 
 // 结算卡
 .wg-result { text-align: center; margin-top: 16px; }
 .wg-result-card {
-  display: inline-block;
-  background: var(--wg-soft);
-  border: 1px solid var(--wg-hue);
-  border-radius: 18px;
-  padding: 28px 32px;
+  display: inline-block; background: var(--wg-soft);
+  border: 1px solid var(--wg-hue); border-radius: 18px; padding: 28px 32px;
   animation: wg-pop 360ms ease;
 }
 .wg-result-badge { color: var(--wg-hue); margin-bottom: 6px; }
-.wg-result-card h2 { font-size: 24px; margin: 8px 0; }
+.wg-result-card h2 { font-size: 24px; margin: 8px 0; color: var(--wg-ink); }
 .wg-result-stars { font-size: 34px; letter-spacing: 4px; color: #eab308; margin: 8px 0; }
 .wg-result-detail { font-size: 15px; color: #6b7280; line-height: 1.6; margin-bottom: 20px; }
-.wg-result-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
+.wg-result-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .wg-result-link { font-size: 14px; color: var(--brand-deep); text-decoration: none; &:hover { text-decoration: underline; } }
 
-// 本地 keyframes —— 不依赖全局（项目里 wiggle/float/sparkle 并未真正定义）
-@keyframes wg-sway {
-  0%, 100% { transform: rotate(-4deg); }
-  50% { transform: rotate(4deg); }
-}
-@keyframes wg-hop {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-@keyframes wg-pop {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.16); }
-  100% { transform: scale(1); }
-}
-@keyframes wg-slide {
-  from { transform: translateY(8px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
+// 本地 keyframes（不依赖全局，项目里 wiggle/float/sparkle 并未真正定义）
+@keyframes wg-sway { 0%, 100% { transform: translate(-50%, -50%) rotate(-5deg); } 50% { transform: translate(-50%, -50%) rotate(5deg); } }
+@keyframes wg-hop { 0%, 100% { transform: translate(-50%, -50%); } 50% { transform: translate(-50%, calc(-50% - 4px)); } }
+@keyframes wg-pop { 0% { transform: scale(1); } 50% { transform: scale(1.12); } 100% { transform: scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
   .word-guard.wg-sheet *,
@@ -250,7 +203,5 @@
   .word-guard.wg-sheet *::after {
     animation: none !important;
     transition: none !important;
-    opacity: 1 !important;
-    transform: none !important;
   }
 }
