@@ -1,16 +1,21 @@
 import { test, expect } from '@playwright/test'
 import { STARLIGHT_PASSAGE } from '../src/data/starlight-passage'
+import { getLessonDialogue } from '../src/data/lessonDialogue'
+import { getLessonDialogue1 } from '../src/data/starlight1/dialogue1'
+import { getSeriesModule, seriesDialogue } from '../src/data/starlightSeriesData'
 
 /**
- * M0 拓展词 / M1+M2 跟读降级 / M3 句型框架 / M5 课文点读 的 E2E。
+ * M0 拓展词 / M1+M2 跟读降级 / M3 句型框架 / 课内阅读 的 E2E。
  *
- * 「📚 阅读短文」已提升为独立模块（/#/reading），其 E2E 整段迁到 tests/reading.spec.ts。
+ * 2026-12-02：单课页 Tab 从 5 个收敛为 4 个（单词卡→句型→阅读→闯关），
+ * 删去「外教对话」「课文」两个纯展示 Tab，阅读从 /reading 回归课内。
+ * 外教对话/课文数据仍在（闯关挖空仍用课文原文），其回归改为数据层断言。
+ * 整册 /#/reading、/#/reading1 的目录与点读 E2E 仍在 tests/reading.spec.ts。
  *
  * 关键前提：
  * - 跟读全程自动判定，没有「家长确认」：识别不可用只留常驻说明；权限被拒 / 听不清
  *   自动重听用完才给「跳过这句」。headless Chromium 两条分支都稳定可复现。
  * - 拓展词与 SRS 状态存在 localStorage，每个用例独立 context，互不污染。
- * - 课文点读只在试点课（1-1 / 4-1）有提取出的 passage。
  */
 
 const LESSON = '/#/preview/hello/1' // Unit 1 Lesson 1（Say Hello）
@@ -163,19 +168,18 @@ test.describe('拓展词自动填充', () => {
 })
 
 test.describe('Tab 栏', () => {
-  test('「🗣️ 跟读」「📚 阅读」已移出课内 Tab，只剩五个标签', async ({ page }) => {
+  test('收敛为四个学习步骤：单词卡 → 句型 → 阅读 → 闯关', async ({ page }) => {
     await page.goto(LESSON)
-    // 隐藏是 SHOW_SPEAK_TAB=false：只收入口，跟读相关代码与组件原样保留
+    // 跟读仍隐藏（SHOW_SPEAK_TAB=false）：只收入口，代码与组件原样保留
     await expect(page.getByRole('button', { name: /跟读/ })).toHaveCount(0)
-    // 阅读已提升为独立模块（/#/reading），课内不再占 Tab
-    await expect(page.getByRole('button', { name: /阅读/ })).toHaveCount(0)
-    await expect(page.locator('.tab-btn')).toHaveCount(5)
-    // 「📖 课本原文」已拆成「🎭 外教对话」+「📖 课文」，不再三重堆叠（见 docs/lesson-detail-ui-research.md）
-    for (const name of [/单词卡/, /句型/, /外教对话/, /课文/, /闯关/]) {
+    await expect(page.locator('.tab-btn')).toHaveCount(4)
+    for (const name of [/单词卡/, /句型/, /阅读/, /闯关/]) {
       await expect(page.getByRole('button', { name })).toBeVisible()
     }
-    // 旧 Tab 名「课本原文」已不存在（已改名为「课文」，外教对话拆成独立 Tab）
-    await expect(page.getByRole('button', { name: /课本原文/ })).toHaveCount(0)
+    // 两个纯展示 Tab 已被阅读取代；旧名「课本原文」也不复存在
+    for (const name of [/外教对话/, /课文/, /课本原文/]) {
+      await expect(page.getByRole('button', { name })).toHaveCount(0)
+    }
   })
 })
 
@@ -283,93 +287,66 @@ test.describe('句型框架区', () => {
 })
 
 /**
- * 🎭 外教课堂对话区：2026-10-10 从「课本原文」Tab 里拆出来独立成 Tab。
- * 原来它和「重点句型」「课文原文」挤在同一个 Tab，同一批句子被展示三遍，
- * 单 Tab 高达 12,440px（≈14 屏手机）。
+ * 🎭 外教对话数据回归（2026-12-02 起课内 Tab 已删，改数据层断言）。
+ * 对话数据本身仍在：seriesDialogue 按 level 分发，两册 Lesson 1 各有一套且内容不同。
+ * 第一册逐课完整性由 src/data/starlight1/dialogue1.test.ts 钉死；这里补预备级门面，
+ * 保证两册分发不串书。
  */
-test.describe('🎭 外教课堂对话', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto(LESSON)
-    await page.locator('.tab-bar').getByRole('button', { name: /外教对话/ }).click()
+test.describe('🎭 外教对话数据（两册分发）', () => {
+  test('预备级与第一册 Lesson 1 都有对话，且不是同一段', () => {
+    const starter = getLessonDialogue(1, 1)
+    const book1 = getLessonDialogue1(1, 1)
+    expect(starter, '预备级 1-1 对话缺失').toBeTruthy()
+    expect(book1, '第一册 1-1 对话缺失').toBeTruthy()
+    expect(starter!.turns.length).toBeGreaterThan(0)
+    expect(book1!.turns.length).toBeGreaterThan(0)
+    // 两册 1-1 题材不同（预备级 Say Hello / 第一册 Count With Mr. Sonic）
+    expect(starter!.turns[0].en).not.toBe(book1!.turns[0].en)
   })
 
-  test('按说话人渲染对话气泡', async ({ page }) => {
-    await expect(page.locator('.dialogue-bubble').first()).toBeVisible()
-    await expect(page.locator('.dialogue-bubble.left').first()).toBeVisible()
-    await expect(page.locator('.dialogue-bubble.right').first()).toBeVisible()
-    // 1-1 共 12 轮
-    await expect(page.locator('.dialogue-bubble')).toHaveCount(12)
-  })
-
-  test('中文默认收起，点开关才展开（不再常驻稀释英文）', async ({ page }) => {
-    await expect(page.locator('.dialogue-zh')).toHaveCount(0)
-    const toggle = page.getByTestId('dialogue-zh-toggle')
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    expect(await page.locator('.dialogue-zh').count()).toBeGreaterThan(0)
-
-    await toggle.click()
-    await expect(page.locator('.dialogue-zh')).toHaveCount(0)
-  })
-
-  test('每轮只剩一个朗读按钮（慢速改为全局开关，不再每轮两个喇叭）', async ({ page }) => {
-    // 12 轮 × 1 个「朗读整句」
-    await expect(page.locator('.dialogue-foot .speak-btn')).toHaveCount(12)
-    // 没有任何 per-turn 慢速按钮（全局慢速开关在 PlayTools 里，是另一回事）
-    await expect(page.locator('.dialogue-foot').getByRole('button', { name: /慢速/ })).toHaveCount(0)
-  })
-
-  test('第一册也有外教对话（seriesDialogue 按 level 分发，不再恒为 undefined）', async ({ page }) => {
-    // 第一册 Unit 1 Lesson 1：美术课数教室物品，14 轮对话
-    await page.goto('/#/preview/monty-the-artist/1')
-    await expect(page.locator('.tab-bar').getByRole('button', { name: /外教对话/ })).toBeVisible({ timeout: 15_000 })
-    await page.locator('.tab-bar').getByRole('button', { name: /外教对话/ }).click()
-
-    const bubbles = page.locator('.dialogue-bubble')
-    await expect(bubbles.first()).toBeVisible({ timeout: 15_000 })
-    // 预备级 1-1 是 12 轮，第一册 1-1 是 14 轮 —— 不是同一段内容
-    await expect(bubbles).toHaveCount(14)
-    await expect(page.locator('.dialogue-bubble.left').first()).toBeVisible()
-    await expect(page.locator('.dialogue-bubble.right').first()).toBeVisible()
-    // 空态不该再出现（老文案「第一册的外教课堂对话还在整理」）
-    await expect(page.locator('.dlg-zone')).toContainText('Count With Mr. Sonic')
-    await expect(page.getByText('还在整理')).toHaveCount(0)
+  test('seriesDialogue 按 level 分发，取到的就是各自门面的数据', () => {
+    const starterMod = getSeriesModule('hello')
+    const book1Mod = getSeriesModule('monty-the-artist')
+    expect(starterMod && book1Mod).toBeTruthy()
+    expect(seriesDialogue(starterMod!, 1)).toBe(getLessonDialogue(1, 1))
+    expect(seriesDialogue(book1Mod!, 1)).toBe(getLessonDialogue1(1, 1))
   })
 })
 
-test.describe('课文点读', () => {
-  test('点词弹释义，按记忆强度着色', async ({ page }) => {
+/**
+ * 📚 课内阅读 Tab（2026-12-02 回归）：用一课一段的小故事熟悉本课字词句。
+ * 整册目录 /#/reading、/#/reading1 的 E2E 在 tests/reading.spec.ts；这里只钉课内入口。
+ */
+test.describe('课内阅读 Tab', () => {
+  test('点开渲染短文，本课词可点读', async ({ page }) => {
     await page.goto(LESSON)
-    await page.locator('.tab-bar').getByRole('button', { name: /课文/ }).click()
+    await page.locator('.tab-bar').getByRole('button', { name: /阅读/ }).click()
 
-    // 试点课渲染点读气泡（作用域限定在 passage-zone，
-    // 外教对话区也有 tt-word，全局匹配会点到剧本台词上）
-    const words = page.locator('.passage-zone .tt-word')
+    // ReadingZone 的一段小故事：句子可见、可点词
+    const sents = page.locator('.reading-sent')
+    await expect(sents.first()).toBeVisible()
+    expect(await sents.count()).toBeGreaterThan(0)
+    const words = page.locator('.reading-body .tt-word')
     await expect(words.first()).toBeVisible()
     expect(await words.count()).toBeGreaterThan(0)
 
-    // 点一个词 → 弹释义
-    await page.locator('.passage-zone .tt-word', { hasText: 'how' }).first().click()
-    await expect(page.locator('.passage-zone .tt-pop')).toBeVisible()
-    await expect(page.locator('.passage-zone .tt-pop-word')).toHaveText('how')
-
-    // 三档着色都在
-    await expect(page.locator('.tt-legend .tt-word--known')).toBeVisible()
-    await expect(page.locator('.tt-legend .tt-word--vague')).toBeVisible()
-    await expect(page.locator('.tt-legend .tt-word--unknown')).toBeVisible()
+    // 点一个本课词 → 弹中文释义
+    await words.first().click()
+    await expect(page.locator('.reading-body .tt-pop')).toBeVisible()
   })
 
-  test('扩量后非试点课也渲染点读视图', async ({ page }) => {
-    // passage 已从试点 2 课扩到全部 96 课，toys/5 不再走 BookTextView 回落
-    await page.goto('/#/preview/toys/5')
-    await page.locator('.tab-bar').getByRole('button', { name: /课文/ }).click()
-    await expect(page.locator('.passage-zone')).toBeVisible()
-    await expect(page.locator('.passage-zone .tt-word').first()).toBeVisible()
+  test('第一册也有课内阅读（seriesReading 按 level 分发）', async ({ page }) => {
+    await page.goto('/#/preview/monty-the-artist/1')
+    await page.locator('.tab-bar').getByRole('button', { name: /阅读/ }).click()
+    await expect(page.locator('.reading-sent').first()).toBeVisible({ timeout: 15_000 })
+    // 第一册 1-1 阅读标题《Count With Mr. Sonic》
+    await expect(page.locator('.reading-zone-card')).toContainText('Count With Mr. Sonic')
   })
+})
 
+test.describe('课文原文数据（闯关挖空题源）', () => {
   test('全 96 课都有 passage 数据（覆盖度回归）', () => {
+    // 课文 Tab 已删，但原文仍是闯关 buildClozeQuiz 的题源，数据不能丢。
     // 直接在 Node 侧 import 生成的数据文件。
     // 不要写成 page.evaluate(() => import('/src/data/...'))：那是 Vite dev server 的
     // 专有 URL 路径，生产构建里不存在；且 tests/** 不在 tsconfig 内，类型错误不会被拦。

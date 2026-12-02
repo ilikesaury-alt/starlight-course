@@ -1,5 +1,10 @@
 # 验收报告: 阅读模块（阅读短文提升为独立模块 /#/reading）
 
+> **2026-12-02 后续变更**：本报告记录的是 `3405bcf` 当时「课内无阅读 Tab」的验收事实，
+> 不再描述当前状态。单课页已重建为 4 步（单词卡→句型→阅读→闯关），「阅读」回归课内
+> （见 `docs/specs/reading-module.md` 顶部变更说明）。下方验收 #6 的历史口径已被取代；
+> 当前课内 Tab 的验证在 `tests/starlight-zones.spec.ts`。独立模块 `/reading`、`/reading1` 未变。
+
 > 规则：每一项验收标准 → 对应代码位置 → 那次测试的证据。没有链接的条目不许写「通过」。
 > 工作流：ai-dev-flow。Spec：`docs/specs/reading-module.md`（§7 为交叉审查结论）。
 

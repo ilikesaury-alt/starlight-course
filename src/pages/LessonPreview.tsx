@@ -1,9 +1,12 @@
-// Starlight 单课学习页：五区布局（原「📚 阅读区」已提升为独立模块 /#/reading，见 docs/specs/reading-module.md）
+// Starlight 单课学习页：四步布局（2026-12-02 重设计，阅读回归课内替代展示 Tab）
 //   🎴 单词区 —— 逐词翻卡 + 本课词表 + ➕ E 课堂拓展词（录入 / 删除）
-//   🧩 句型区 —— 句子框架卡：填空 + 说出整句
-//   🎭 对话区 —— 外教课堂对话（真实上课语气，替代原来和课本原文挤在一个 Tab 的三重展示）
-//   📖 课文区 —— 教材 PDF 提取的真实课文，逐词可点、可听、带中文
-//   🎯 闯关   —— 从课本原文挖空生成选词填空，题量不足时用本课单词与单元测验补足
+//   🧩 句型区 —— 本课重点句型 + 句子框架卡：填空 + 说出整句
+//   📚 阅读区 —— 每课一段连贯小故事：用学过的词熟悉本课字词句，逐词点读 + 逐句朗读 + 中文对照
+//   🎯 闯关   —— 听力辨义 + 从课本原文挖空生成选词填空，题量不足时用本课单词与单元测验补足
+//
+// 为什么删掉「外教对话」「课文」两个 Tab：两者都是纯展示且高度同质（同一场景的对话版与
+// 原文版），课文的 PDF 提取文本还存在词间空格丢失（Hello!I'mMr.Sonic.）。改为阅读短文后，
+// 课文原文仍作为闯关挖空的题源保留，不丢数据；阅读短文 96 课全覆盖、本课词 100% 出现。
 //
 // 页面级 UI 约定（依据 docs/lesson-detail-ui-research.md）：
 //   · 慢速朗读与「记忆状态着色」是全局开关（PlayTools），不再每句配慢速按钮
@@ -16,14 +19,12 @@ import SpeakButton from '@/components/SpeakButton'
 import Flashcard from '@/components/Flashcard'
 import SafeBoundary from '@/components/SafeBoundary'
 import QuizEngine, { type QuizItem } from '@/components/QuizEngine'
-import BookTextView from '@/components/BookTextView'
+import ReadingZone from '@/components/ReadingZone'
 import TappableWords from '@/components/TappableWords'
-import { PassageLegend } from '@/components/TappableText'
 import Breadcrumb from '@/components/Breadcrumb'
 import ExtensionWordEntry from '@/components/ExtensionWordEntry'
 import SentenceReader from '@/components/SentenceReader'
 import SentenceFrameCard from '@/components/SentenceFrameCard'
-import LessonDialogueBox from '@/components/LessonDialogueBox'
 import PlayTools from '@/components/PlayTools'
 import ZoneCard from '@/components/ZoneCard'
 import UnitGlyph from '@/components/UnitGlyph'
@@ -33,28 +34,25 @@ import { STARLIGHT_THEME, type Sentence, type Word } from '@/data/starlight'
 import {
   getSeriesModule,
   seriesBook,
-  seriesDialogue,
   seriesFrames,
   seriesLessonKey,
   seriesLessonTopicZh,
-  seriesPassage,
+  seriesReading,
   seriesSuggestExtensions,
 } from '@/data/starlightSeriesData'
 import { frameCardKey } from '@/data/sentenceFrame'
-import { passageToTurns } from '@/utils/passageDialogue'
 import { useCourseStore } from '@/store/useCourseStore'
 import type { ModuleId } from '@/data/modules'
 import { useSettleQuiz } from '@/hooks/useSettleQuiz'
 import { speakText } from '@/utils/speak'
-import { buildLineZhIndex, lineZhOf } from '@/utils/passageZh'
 import { moduleThemeVars } from '@/utils/theme'
 import { buildClozeQuiz, buildListeningQuiz, buildWordQuiz } from '@/utils/bookQuiz'
 import { boxLevel } from '@/utils/boxLevel'
 
-// 六个区：「跟读」Tab 已按需求隐藏（SHOW_SPEAK_TAB=false），入口收起来但代码保留。
-// 顺序即 Tab 栏顺序：单词卡 → 句型 → 外教对话 → 课本原文 → 闯关。
-// 「📚 阅读」已提升为独立模块（/reading），不再占课内 Tab。
-type Tab = 'vocab' | 'speak' | 'frame' | 'dialogue' | 'book' | 'quiz'
+// 四个学习步骤：「跟读」Tab 仍隐藏（SHOW_SPEAK_TAB=false），入口收起但代码保留。
+// 顺序即 Tab 栏顺序：单词卡 → 句型 → 阅读 → 闯关。
+// 2026-12-02：删去「外教对话」「课文」两个纯展示 Tab，阅读从 /reading 回归课内。
+type Tab = 'vocab' | 'speak' | 'frame' | 'read' | 'quiz'
 
 /**
  * 「🗣️ 跟读」Tab 开关。
@@ -110,14 +108,14 @@ export default function LessonPreview() {
 
   const words = useMemo(() => lesson?.words ?? [], [lesson])
   const sentences = lesson?.sentences ?? []
-  // 课本原文：按「单元号-课号」取，教材 PDF 每课一份
+  // 课本原文：按「单元号-课号」取，教材 PDF 每课一份。
+  // 课文 Tab 已删，但 chapters 仍是闯关挖空的题源（buildClozeQuiz），故保留。
   const book = mod && lesson ? seriesBook(mod, lesson.id) : undefined
-  // 包一层 useMemo：否则每次渲染都是新数组，下游 lineZhIndex / quizItems 的依赖会跟着抖
   const chapters = useMemo(() => book?.sections ?? [], [book])
   // 拓展词 key 与课本原文保持同一套「单元号-课号」命名；两册之间由 seriesLessonKey 加前缀隔开
   const lessonKey = mod && lesson ? seriesLessonKey(mod, lesson.id) : ''
-  // 外教课堂对话：每课一段，在「课本原文」tab 顶部替代原来的操作说明
-  const dialogue = mod && lesson ? seriesDialogue(mod, lesson.id) : undefined
+  // 📚 阅读短文：每课一段连贯小故事，本课词 100% 出现；96 课全有（两册各 96）。
+  const reading = mod && lesson ? seriesReading(mod, lesson.id) : undefined
   // useMemo：空数组不能每次渲染都造新的，否则下面自动填充 effect 的依赖会一直抖
   const extensions = useMemo(
     () => starlightExtensions[lessonKey] ?? [],
@@ -158,19 +156,6 @@ export default function LessonPreview() {
     fillExtensionWords(lessonKey, next, round + 1)
   }
   const frames = mod && lesson ? seriesFrames(mod, lesson.id) : []
-  // 课文点读（D）：试点课有提取出的 passage，其余课回落到 BookTextView
-  const passage = mod && lesson ? seriesPassage(mod, lesson.id) : undefined
-  // 课本原文拆解成课堂对话（外教 ↔ 孩子），替代原来的扁平句子清单
-  const passageTurns = useMemo(() => passageToTurns(passage?.lines ?? []), [passage])
-  // 点读区整句中文索引：课本 textZh（人工翻译） > 本单元句子表；都查不到时逐词拼粗释义
-  const lineZhIndex = useMemo(
-    () =>
-      buildLineZhIndex([
-        chapters.flatMap((ch) => ch.pages.map((p) => ({ en: p.text, zh: p.textZh }))),
-        mod.lessons.flatMap((l) => l.sentences.map((s) => ({ en: s.en, zh: s.zh }))),
-      ]),
-    [chapters, mod]
-  )
 
   // 闯关题：听力题优先(听说核心)→ 课本原文选词填空 → 词义题/单元测验补足
   const quizItems = useMemo<QuizItem[]>(() => {
@@ -312,17 +297,10 @@ export default function LessonPreview() {
           </button>
           <button
             type="button"
-            className={'tab-btn' + (tab === 'dialogue' ? ' active' : '')}
-            onClick={() => setTab('dialogue')}
+            className={'tab-btn' + (tab === 'read' ? ' active' : '')}
+            onClick={() => setTab('read')}
           >
-            🎭 外教对话
-          </button>
-          <button
-            type="button"
-            className={'tab-btn' + (tab === 'book' ? ' active' : '')}
-            onClick={() => setTab('book')}
-          >
-            📖 课文
+            📚 阅读
           </button>
           <button
             type="button"
@@ -411,67 +389,24 @@ export default function LessonPreview() {
             </>
           )
         )}
-        {tab === 'dialogue' && (
-          dialogue ? (
-            <LessonDialogueBox dialogue={dialogue} mcStyle={mcStyle} vocab={words} boxOf={(en) => srsCards[en]?.box} />
-          ) : (
-            /* 兜底：两册 96 课现在每课都有外教对话，正常不该走到这里。
-               留着是万一缺对话时仍给孩子一句能懂的话，而不是空白。 */
-            <div className="empty">
-              <p>
-                {mod.level === 'starlight1'
-                  ? '这一课的外教课堂对话还在补上，先用「单词卡」和「课文」读这一课。'
-                  : '这一课还没有外教对话。'}
-              </p>
-            </div>
-          )
-        )}
-        {/* 课文区：只放教材真实课文。原来这里还叠加「重点句型」和「外教对话」两块，
-            同一批 5 个句型被展示三遍，单 Tab 高达 12,440px（≈14 屏手机）。
-            现在句型归「🧩 句型」Tab（frames）、外教对话独立成 Tab，这里只留原文。 */}
-        {tab === 'book' && (
-          passage ? (
+        {/* 阅读区：用学过的词写的小故事，让孩子在语境里熟悉本课字词句。
+            只挂一个 ReadingZone（换课/卸载会 cancelSpeech），不进 SRS、不记完成态。 */}
+        {tab === 'read' && (
+          reading ? (
             <ZoneCard
-              title="📖 本课课文"
-              side="👩‍🏫 外教 ↔ 🧒 孩子 · 点词听发音"
+              title="📚 今日阅读短文"
+              side="🧒 自己读一遍 · 点词听发音"
               mcStyle={mcStyle}
-              className="passage-zone"
+              className="reading-zone-card"
             >
-              <PlayTools hint="点单词听发音 · 正在读的句子会亮起来" />
-              <div className="dialogue-list">
-                {passageTurns.map((t, i) => {
-                  const { zh, auto } = lineZhOf(lineZhIndex, t.en)
-                  return (
-                    <div key={i} className={'dialogue-bubble ' + (t.speaker === 'T' ? 'left' : 'right')}>
-                      <div className="dialogue-speaker">{t.speaker === 'T' ? '👩‍🏫 外教' : '🧒 孩子'}</div>
-                      <TappableWords text={t.en} vocab={words} boxOf={(en) => srsCards[en]?.box} />
-                      <div className="dialogue-foot">
-                        <SpeakButton text={t.en} label="朗读整句" />
-                      </div>
-                      {zh && (
-                        <div className="dialogue-zh">
-                          {auto ? '逐词参考' : '整句'}：{zh}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-              <PassageLegend />
+              <p className="zone-lead">
+                用这一课学过的词写的一个小故事。
+                <span className="sent-hint">点每句的小喇叭听这一句，再自己指着读一句；读得出来的词就是学会了</span>
+              </p>
+              <ReadingZone passage={reading} vocab={words} boxOf={(en) => srsCards[en]?.box} />
             </ZoneCard>
-          ) : hasBook ? (
-            <BookTextView
-              chapters={chapters}
-              mc={mcStyle}
-              lead={
-                <>
-                  下面是这一课教材上的真实课文，按课堂活动顺序排好了。
-                  <span className="sent-hint">点单词听发音、鼠标悬停看词义，点 🔊 听整句</span>
-                </>
-              }
-            />
           ) : (
-            <div className="empty"><p>这一课暂时没有课文。</p></div>
+            <div className="empty"><p>这一课还没有阅读短文。</p></div>
           )
         )}
         {tab === 'quiz' && (
