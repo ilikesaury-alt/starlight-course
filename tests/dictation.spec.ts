@@ -9,6 +9,7 @@ import { test, expect, type Page } from '@playwright/test'
  *   T3  空错题本兜底（禁用 + 提示）
  *   T4  听音写词：答对 → 绿字鼓励
  *   T5  两试一揭：第一次错可改，第二次错揭晓答案
+ *       + 答错后回灌闭环（错词进错题本、建 SRS 卡、练习量进周报）
  *   T6  三选一：选项是「像但拼错」的变形，不是乱码
  *   T7  音素格子分段展示
  *   T8  金字塔逐阶展开
@@ -119,6 +120,17 @@ test.describe('T4/T5 听音写词与两试一揭', () => {
     await expect(page.locator('.dt-feedback.bad')).toBeVisible()
     await expect(page.locator('.dt-answer')).toBeVisible()
     await expect(page.getByText(/正确答案是/)).toBeVisible()
+
+    // 回灌闭环：答错的词进错题本 + SRS（recordReview 缺卡时自动建卡），
+    // 且练过的量进活动日志供家长周报统计。这两条曾无测试守住，被误判成「没接入」。
+    const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('starlight-course') ?? '{}').state)
+    const wrong = persisted?.wrongWords ?? []
+    const cards = persisted?.srsCards ?? {}
+    expect(wrong.some((w: { en: string; module?: string }) => w.module === 'eng3a')).toBe(true)
+    expect(Object.keys(cards).length).toBeGreaterThan(0)
+    const todayPractice = Object.values(persisted?.activityLog ?? {}).reduce(
+      (n: number, day: { practice?: Record<string, number> }) => n + (day?.practice?.dictation ?? 0), 0)
+    expect(todayPractice).toBeGreaterThan(0)
   })
 })
 

@@ -9,7 +9,8 @@
 //    不必先选单元再选课再翻 Tab。取词、反馈、回灌都复用既有基础设施：
 //      · 取词：MODULES.eng3a.items / getWords（单元重点词 + 补充词 + 剧本词）
 //      · 错词：addWrongWord(module='eng3a') → /wrong 错题本
-//      · 复习：recordReview(en, correct, 'eng3a') → /smart 智能复习
+//      · 复习：recordReview(en, correct, 'eng3a') → /smart 智能复习（recordReview 缺卡时自动建卡）
+//      · 活动：recordActivity('practice','dictation') → 家长周报的练习量
 //      · 发音：SpeakButton / speakText 既有英文兜底链
 //      · 星规：quizStars
 //  不新增任何持久化字段，避免 localStorage(version 8) 迁移风险。
@@ -42,6 +43,7 @@ const mcStyle = moduleThemeVars(ENG3A_THEME)
 export default function DictationPage() {
   const addWrongWord = useCourseStore((s) => s.addWrongWord)
   const recordReview = useCourseStore((s) => s.recordReview)
+  const recordActivity = useCourseStore((s) => s.recordActivity)
   const addStars = useCourseStore((s) => s.addStars)
   const getWrongWords = useCourseStore((s) => s.getWrongWords)
 
@@ -117,8 +119,10 @@ export default function DictationPage() {
   const handleSettled = ({ correct }: { correct: boolean }) => {
     const w = round[cursor]
     if (!w) return
-    // 回灌：每词都记 SRS；错词再进错题本
+    // 回灌：每词都记 SRS + 练习活动（周报据此显示听写量）；错词再进错题本。
+    // 活动记在这里而非报告页：中途退出的练习也算练过，不凭结算才认账。
     recordReview(w.en, correct, 'eng3a')
+    recordActivity('practice', 'dictation')
     if (correct) {
       setCorrectCount((n) => n + 1)
       correctRef.current += 1
