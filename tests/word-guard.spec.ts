@@ -1,5 +1,12 @@
 import { test, expect } from '@playwright/test'
 
+// e2e 里收集 iframe postMessage 用的临时全局变量（addInitScript 注入，reload 后仍在）
+declare global {
+  interface Window {
+    __WG_MSGS__?: { type: string }[]
+  }
+}
+
 /**
  * /word-guard 5.0（认·听·拼·用 四种题型 + 年级分层）E2E
  * W1 首页入口 + 主菜单
@@ -128,8 +135,8 @@ test.describe('单词守卫战 5.0', () => {
     }
     expect(speakSeen).toBe(true)
     await expect(frame.locator('.q-speak-btn')).toContainText('再听一遍')
-    const msgs = await page.evaluate(() => window.__WG_MSGS__)
-    expect(msgs.some((m: { type: string }) => m.type === 'WG_SPEAK')).toBe(true)
+    const msgs = await page.evaluate(() => window.__WG_MSGS__ ?? [])
+    expect(msgs.some((m) => m.type === 'WG_SPEAK')).toBe(true)
   })
 
   test('W5 家长模式显示统计/题库，孩子模式不显示', async ({ page }) => {
