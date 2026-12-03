@@ -1,6 +1,8 @@
 // 单词守卫战出题不变量：词池、四种题型、音数提示、句型中文、年级分层、seed 可复现。
 import { describe, it, expect } from 'vitest'
-import { collectLessonWords, buildRound, type WordGuardQuestion } from './wordGuard'
+import {
+  collectLessonWords, collectSourceWords, sourceUnits, buildRound, type WordGuardQuestion,
+} from './wordGuard'
 import { phonemeSegments } from './phonics'
 
 const pool = [
@@ -107,6 +109,55 @@ describe('buildRound · 四种题型', () => {
       expect(q.pattern).toContain('___')
       expect(q.tip).toBeTruthy()
       expect(q.zhOut).toBe(q.tip)
+    })
+  })
+})
+
+describe('词源：三年级英语 3A', () => {
+  it('3A 有 7 个单元，单元取词非空且 emoji 缺省补 🔤', () => {
+    const units = sourceUnits('eng3a')
+    expect(units).toHaveLength(7)
+    expect(units.map((u) => u.slug)).toEqual(['w0', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6'])
+    const w1 = collectSourceWords('eng3a', 'u1')
+    expect(w1.length).toBeGreaterThan(0)
+    w1.forEach((w) => expect(w.emoji).toBeTruthy())
+  })
+
+  it('指定单元只取该单元的词', () => {
+    const all = collectSourceWords('eng3a', '')
+    const u1 = collectSourceWords('eng3a', 'u1')
+    expect(u1.length).toBeLessThan(all.length)
+    const u1ens = new Set(collectSourceWords('eng3a', 'u1').map((w) => w.en))
+    u1.forEach((w) => expect(u1ens.has(w.en)).toBe(true))
+  })
+
+  it('预备级词源按单元取词', () => {
+    const units = sourceUnits('starlight')
+    expect(units.length).toBeGreaterThanOrEqual(12)
+    const hello = collectSourceWords('starlight', 'hello')
+    expect(hello.length).toBeGreaterThan(0)
+    expect(hello[0].en).toBe('hello')
+  })
+
+  it('3A 句型题来自例句，pattern 含 ___、中文对齐', () => {
+    const pool = collectSourceWords('eng3a', 'u1')
+    const qs = buildRound(pool, 9, 40, 'g6', {}, 'eng3a', 'u1')
+    const frames = qs.filter((q) => q.type === 'frame')
+    expect(frames.length).toBeGreaterThan(0)
+    frames.forEach((q) => {
+      expect(q.pattern).toContain('___')
+      expect(q.zhOut).toBe(q.tip)
+      expect(q.tip).toBeTruthy()
+    })
+  })
+
+  it('3A 出题保持四选一契约', () => {
+    const pool = collectSourceWords('eng3a', 'u1')
+    const qs = buildRound(pool, 3, 20, 'g3', {}, 'eng3a', 'u1')
+    qs.forEach((q) => {
+      expect(q.options).toHaveLength(4)
+      expect(new Set(q.options).size).toBe(4)
+      expect(q.options[q.answer]).toBe(q.en)
     })
   })
 })

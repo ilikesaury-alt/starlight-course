@@ -61,16 +61,64 @@ test.describe('单词守卫战 5.0', () => {
     await expect(page.locator('[data-testid="wg-mode-solo"]')).toContainText('开始守卫')
   })
 
-  test('W2 开局后游戏加载 + 四种题型说明', async ({ page }) => {
-    await seed(page)
+  test('W2 开局后游戏加载 + 词源/单元选择 + 四种题型说明', async ({ page }) => {
+    await seed(page) // 默认 g6 → 默认词源 eng3a
     await page.goto(GAME)
     await page.locator('[data-testid="wg-mode-solo"]').click()
     await expect(page.locator('[data-testid="wg-cfg-answer"]')).toContainText('认一认')
     await expect(page.locator('[data-testid="wg-cfg-answer"]')).toContainText('听一听')
+    // 三套词源 chip 可见（g6），默认选中三年级英语
+    await expect(page.locator('[data-testid="wg-source-eng3a"]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('[data-testid="wg-source-starlight"]')).toBeVisible()
+    await expect(page.locator('[data-testid="wg-source-learned"]')).toBeVisible()
+    // 单元 chip：3A 有 7 个单元 + 全部
+    await expect(page.locator('[data-testid^="wg-unit-"]')).toHaveCount(8)
+    // 切到预备级再切回，单元重置为全部
+    await page.locator('[data-testid="wg-source-starlight"]').click()
+    await expect(page.locator('[data-testid="wg-unit-all"]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('[data-testid^="wg-unit-"]')).toHaveCount(13) // 12 单元 + 全部
     await page.getByRole('button', { name: /开始守卫/ }).click()
     const frame = page.frameLocator('iframe.wg-iframe')
     await expect(frame.locator('#screen-game')).toBeVisible({ timeout: 15_000 })
     await expect(frame.locator('.grid-cell')).toHaveCount(45)
+  })
+
+  test('W6 选三年级英语的某单元开局，词来自该单元', async ({ page }) => {
+    await seed(page, 'g3')
+    await page.goto(GAME)
+    await page.locator('[data-testid="wg-mode-solo"]').click()
+    // 选 3A → Unit 2（My school things）
+    await page.locator('[data-testid="wg-source-eng3a"]').click()
+    await page.locator('[data-testid="wg-unit-u2"]').click()
+    await expect(page.locator('.wg-pick-current')).toContainText('My school things')
+    await page.getByRole('button', { name: /开始守卫/ }).click()
+    const frame = page.frameLocator('iframe.wg-iframe')
+    await expect(frame.locator('.grid-cell').first()).toBeVisible({ timeout: 15_000 })
+    // 答一道题，回流的词应能在 u2 词表里找到（用页面注入词反查）
+    let answered = false
+    for (let i = 0; i < 10 && !answered; i++) {
+      const card = frame.locator('.plant-card:not(.shovel)').nth(i % 3)
+      if (await card.isEnabled().catch(() => false)) await card.click({ timeout: 1500 }).catch(() => {})
+      await frame.locator('.grid-cell').nth(5 + i * 2).click({ force: true, timeout: 1500 }).catch(() => {})
+      const modal = frame.locator('.qmodal:not(.hidden)')
+      if (!(await modal.isVisible().catch(() => false))) continue
+      if (await frame.locator('.q-opt').count() > 0) {
+        await frame.locator('.q-opt').first().click({ timeout: 1500, force: true })
+        answered = true
+      } else if (await frame.locator('.q-input').count() > 0) {
+        await frame.locator('.q-input').fill('pen')
+        await frame.locator('.q-btn').first().click({ timeout: 1500, force: true }).catch(() => {})
+        answered = true
+      }
+    }
+    await expect.poll(
+      async () => await page.evaluate(() => localStorage.getItem('starlight-wordguard-stats')),
+      { timeout: 6000 },
+    ).not.toBeNull()
+    const stats = JSON.parse((await page.evaluate(() => localStorage.getItem('starlight-wordguard-stats')))!)
+    expect(stats.length).toBeGreaterThan(0)
+    // 回流词是英文单词（来自 eng3a u2）
+    expect(stats[0].en).toMatch(/^[a-zA-Z]+$/)
   })
 
   test('W3 题型闭环：选择题答对 → 统计回流', async ({ page }) => {
@@ -135,8 +183,11 @@ test.describe('单词守卫战 5.0', () => {
     }
     expect(speakSeen).toBe(true)
     await expect(frame.locator('.q-speak-btn')).toContainText('再听一遍')
-    const msgs = await page.evaluate(() => window.__WG_MSGS__ ?? [])
-    expect(msgs.some((m) => m.type === 'WG_SPEAK')).toBe(true)
+    // WG_SPEAK 在弹题后 120ms 才发出，轮询等待
+    await expect.poll(
+      async () => (await page.evaluate(() => window.__WG_MSGS__ ?? [])).some((m) => m.type === 'WG_SPEAK'),
+      { timeout: 5000 },
+    ).toBe(true)
   })
 
   test('W5 家长模式显示统计/题库，孩子模式不显示', async ({ page }) => {

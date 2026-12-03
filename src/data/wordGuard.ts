@@ -1,13 +1,39 @@
 // 单词守卫战：词池构建 + 四种题型出题（纯数据，不碰 store / SRS）
 // 题型：认(choice-en) / 听(listen) / 拼(phonics) / 用(frame)，按年级分层混合。
-// 已学课优先：读 store 的 lessonCompleted（无持久化改动），不足时用前两个单元垫底。
+// 词源：预备级 starlight / 三年级英语 eng3a / 已学词 learned，可指定单元。
 // 只在游戏页 lazy chunk 里 import，不进首屏。
 
 import { getModule, modules, type Word } from './starlight'
+import { eng3aUnits, collectEngUnitWords, getEngUnit, type EngWord } from './eng3a'
 import { phonemeSegments, phonicsHint } from './phonics'
 import { STARLIGHT_FRAMES, framesOfLesson, type SentenceFrame } from './sentenceFrame'
 import type { GradeId } from './grades'
 import { gradeAtLeast } from './grades'
+
+export type WordSource = 'starlight' | 'eng3a' | 'learned'
+
+/** 内部用词：带 3A 例句，供句型题用（对外仍是 Word 的超集） */
+interface GuardWord extends Word { sentence?: string; sentenceZh?: string }
+
+export interface SourceUnit { slug: string; title: string; titleZh: string; emoji: string }
+
+/** 某词源的可选单元清单（'' = 全部，不在此表里） */
+export function sourceUnits(source: WordSource): SourceUnit[] {
+  if (source === 'eng3a') {
+    return eng3aUnits.map((u) => ({
+      slug: u.slug, title: u.title, titleZh: u.titleZh, emoji: u.emoji,
+    }))
+  }
+  if (source === 'starlight') {
+    return modules.map((m) => ({
+      slug: m.slug, title: m.title, titleZh: m.titleZh, emoji: m.emoji,
+    }))
+  }
+  // learned 的单元清单同预备级
+  return modules.map((m) => ({
+    slug: m.slug, title: m.title, titleZh: m.titleZh, emoji: m.emoji,
+  }))
+}
 
 export type WgType = 'choice-en' | 'listen' | 'phonics' | 'frame'
 
@@ -92,6 +118,105 @@ export function collectLessonWords(lessonCompleted: Record<string, number[]>): W
   return out
 }
 
+/**
+ * 按词源 + 单元取词。
+ * @param source 词源；@param unit 单元 slug（'' = 全部）
+ * @param lessonCompleted 已学课（learned 来源用）
+ * @param completedEng3a 已学的 3A 课 slug（learned 来源用，形如 u1-1）
+ */
+export function collectSourceWords(
+  source: WordSource,
+  unit: string,
+  lessonCompleted: Record<string, number[]> = {},
+  completedEng3a: string[] = [],
+): GuardWord[] {
+  const seen = new Set<string>()
+  const out: GuardWord[] = []
+  const push = (w: GuardWord) => {
+    const k = w.en.toLowerCase()
+    if (k && !seen.has(k)) {
+      seen.add(k)
+      out.push(w)
+    }
+  }
+  const asWord = (w: EngWord): GuardWord => ({
+    en: w.en, zh: w.zh, emoji: w.emoji ?? '🔤',
+    sentence: w.sentence, sentenceZh: w.sentenceZh,
+  })
+
+  if (source === 'eng3a') {
+    const slugs = unit ? [unit] : eng3aUnits.map((u) => u.slug)
+    slugs.forEach((s) => collectEngUnitWords(s).forEach((w) => push(asWord(w))))
+    return out
+  }
+
+  if (source === 'learned') {
+    // 预备级已学课
+    Object.entries(lessonCompleted ?? {}).forEach(([slug, ids]) => {
+      const mod = getModule(slug)
+      if (!mod) return
+      ;(ids ?? []).forEach((id) => {
+        mod.lessons[id - 1]?.words.forEach(push)
+      })
+    })
+    // 3A 已学课（slug 形如 u1-1 → 单元 u1）
+    completedEng3a.forEach((lessonSlug) => {
+      const unitSlug = lessonSlug.split('-')[0]
+      const u = getEngUnit(unitSlug)
+      if (!u) return
+      const lesson = u.lessons.find((l) => l.slug === lessonSlug)
+      if (lesson) [...(lesson.words ?? []), ...(lesson.moreWords ?? [])].forEach((w) => push(asWord(w)))
+    })
+    if (unit) {
+      // 指定单元时只留该单元的词
+      const u = getEngUnit(unit)
+      const mod = getModule(unit)
+      const allow = new Set<string>()
+      if (u) collectEngUnitWords(unit).forEach((w) => allow.add(w.en.toLowerCase()))
+      if (mod) mod.lessons.forEach((l) => l.words.forEach((w) => allow.add(w.en.toLowerCase())))
+      return out.filter((w) => allow.has(w.en.toLowerCase()))
+    }
+    if (out.length < MIN_POOL) {
+      modules.slice(0, 2).forEach((mod) => mod.lessons.forEach((l) => l.words.forEach(push)))
+    }
+    return out
+  }
+
+  // starlight（默认）：全部或指定单元
+  const slugs = unit ? [unit] : modules.map((m) => m.slug)
+  slugs.forEach((s) => {
+    const mod = getModule(s)
+    if (mod) mod.lessons.forEach((l) => l.words.forEach(push))
+  })
+  return out
+}
+
+/** 把 3A 词条例句造成句型框架： sentence 中把该词替换成 ___ */
+function eng3aFrames(words: EngWord[], unit: string): SentenceFrame[] {
+  const pool = words.length ? words : (unit ? collectEngUnitWords(unit) : [])
+  const frames: SentenceFrame[] = []
+  for (const w of pool) {
+    if (!w.sentence || !w.sentenceZh) continue
+    const re = new RegExp(`\\b${w.en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
+    if (!re.test(w.sentence)) continue
+    const distractors = pool
+      .filter((x) => x.en.toLowerCase() !== w.en.toLowerCase() && x.sentence)
+      .slice(0, 3)
+      .map((x) => x.en)
+    const options = [w.en, ...distractors].slice(0, 4)
+    const answer = 0
+    frames.push({
+      id: `eng3a:${w.en}`,
+      pattern: w.sentence.replace(re, '___'),
+      blanks: [{ options, answer, zhOptions: [w.sentenceZh, ...distractors.map(() => w.sentenceZh)] }],
+      zh: w.sentenceZh,
+      unitSlug: unit || 'eng3a',
+      lessonId: 0,
+    })
+  }
+  return frames
+}
+
 /** 按题型比例挑一个 type（r 为 [0,1) 随机数） */
 function pickType(tier: 'low' | 'mid' | 'high', r: number): WgType {
   const mix = TYPE_MIX[tier]
@@ -99,8 +224,19 @@ function pickType(tier: 'low' | 'mid' | 'high', r: number): WgType {
   return mix[mix.length - 1][0]
 }
 
-/** 取已学课对应的句型框架；没有则退回到全部 98 个里随机 */
-function framePool(lessonCompleted: Record<string, number[]>): SentenceFrame[] {
+/** 取句型框架：eng3a 用例句造，其余用预备级 STARLIGHT_FRAMES */
+function framePool(
+  source: WordSource,
+  unit: string,
+  pool: Word[],
+  lessonCompleted: Record<string, number[]>,
+): SentenceFrame[] {
+  if (source === 'eng3a') {
+    // 直接从课本取原始 EngWord（含 sentence/sentenceZh），不依赖 pool 是否带例句
+    const slugs = unit ? [unit] : eng3aUnits.map((u) => u.slug)
+    const engWords = slugs.flatMap((s) => collectEngUnitWords(s))
+    return eng3aFrames(engWords, unit)
+  }
   const seen = new Set<string>()
   const frames: SentenceFrame[] = []
   Object.entries(lessonCompleted ?? {}).forEach(([slug, ids]) => {
@@ -116,14 +252,23 @@ function framePool(lessonCompleted: Record<string, number[]>): SentenceFrame[] {
 /**
  * 造一局题：seed 可复现；题型按年级比例混合；每题 1 答案 + 3 干扰项，答案位置随 seed 分散。
  * @param grade 年级，决定题型比例（pre/g1/g2 偏认听，g5/g6 偏拼用）
+ * @param source 词源；@param unit 单元 slug（eng3a/starlight）
  */
-export function buildRound(pool: Word[], seed: number, n = 10, grade?: GradeId, lessonCompleted?: Record<string, number[]>): WordGuardQuestion[] {
+export function buildRound(
+  pool: Word[],
+  seed: number,
+  n = 10,
+  grade?: GradeId,
+  lessonCompleted?: Record<string, number[]>,
+  source: WordSource = 'starlight',
+  unit = '',
+): WordGuardQuestion[] {
   if (!pool.length) return []
   const order = shuffle(pool, seed)
   const count = Math.min(n, order.length)
   const tier = tierOf(grade)
   const rnd = hashSeed(seed ^ 0x5eed)
-  const frames = framePool(lessonCompleted ?? {})
+  const frames = framePool(source, unit, pool, lessonCompleted ?? {})
   return Array.from({ length: count }, (_, i) => {
     const word = order[i]
     const type = pickType(tier, rnd())

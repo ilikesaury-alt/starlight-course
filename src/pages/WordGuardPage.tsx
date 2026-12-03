@@ -10,7 +10,10 @@ import {
 } from 'lucide-react'
 import { useCourseStore } from '@/store/useCourseStore'
 import { useIsParent } from '@/hooks/useViewMode'
-import { collectLessonWords, buildRound } from '@/data/wordGuard'
+import {
+  collectSourceWords, sourceUnits, buildRound, type WordSource,
+} from '@/data/wordGuard'
+import { gradeAtLeast } from '@/data/grades'
 import { useSyncExternalStore } from 'react'
 import {
   readCustomBank, parseBank, writeCustomBank, clearCustomBank, mergedPool, type BankWord,
@@ -31,6 +34,7 @@ const DEFAULT_CONFIG: Config = { duration: 180, zspeed: 1, ppower: 1 }
 
 export default function WordGuardPage() {
   const lessonCompleted = useCourseStore((s) => s.lessonCompleted)
+  const completedEng3a = useCourseStore((s) => s.completedEng3a)
   const grade = useCourseStore((s) => s.profile.grade)
   const recordActivity = useCourseStore((s) => s.recordActivity)
   const addWrongWord = useCourseStore((s) => s.addWrongWord)
@@ -39,6 +43,9 @@ export default function WordGuardPage() {
 
   const [phase, setPhase] = useState<Phase>('menu')
   const [config, setConfig] = useState<Config>(DEFAULT_CONFIG)
+  // 默认词源按年级：三年级及以上用 3A，其余用预备级
+  const [source, setSource] = useState<WordSource>(() => gradeAtLeast(grade, 'g3') ? 'eng3a' : 'starlight')
+  const [unit, setUnit] = useState('') // '' = 全部单元
   const [roundSeed, setRoundSeed] = useState(0)
   const [bankVersion, setBankVersion] = useState(0)
   const [settledStars, setSettledStars] = useState(0)
@@ -48,16 +55,19 @@ export default function WordGuardPage() {
   const summary = useMemo(() => summarizeStats(stats), [stats])
   const customBank = readCustomBank()
   const pool = useMemo(
-    () => mergedPool(collectLessonWords(lessonCompleted), customBank),
+    () => mergedPool(collectSourceWords(source, unit, lessonCompleted, completedEng3a), customBank),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lessonCompleted, bankVersion],
+    [source, unit, lessonCompleted, completedEng3a, bankVersion],
   )
   // 一局固定 40 题：四种题型按年级比例混合，seed 每局变化 → 题目不同
   const questions = useMemo(
-    () => buildRound(pool, roundSeed || Date.now(), 40, grade, lessonCompleted),
+    () => buildRound(pool, roundSeed || Date.now(), 40, grade, lessonCompleted, source, unit),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pool, roundSeed, grade],
+    [pool, roundSeed, grade, source, unit],
   )
+  const units = sourceUnits(source)
+  const currentUnit = units.find((u) => u.slug === unit)
+  const changeSource = (s: WordSource) => { setSource(s); setUnit('') }
 
   const start = () => {
     setRoundSeed(Date.now())
@@ -119,6 +129,37 @@ export default function WordGuardPage() {
         <section className="wg-setup">
           <div className="wg-setup-card">
             <h2>🌻 守卫草坪</h2>
+            <div className="wg-pick">
+              <p className="wg-pick-label">📚 选课本</p>
+              <div className="wg-source-chips" role="group" aria-label="选择课本">
+                <button type="button" className={`chip${source === 'starlight' ? ' active' : ''}`}
+                  data-testid="wg-source-starlight" aria-pressed={source === 'starlight'}
+                  onClick={() => changeSource('starlight')}>📗 预备级</button>
+                {gradeAtLeast(grade, 'g3') && (
+                  <button type="button" className={`chip${source === 'eng3a' ? ' active' : ''}`}
+                    data-testid="wg-source-eng3a" aria-pressed={source === 'eng3a'}
+                    onClick={() => changeSource('eng3a')}>📘 三年级英语</button>
+                )}
+                <button type="button" className={`chip${source === 'learned' ? ' active' : ''}`}
+                  data-testid="wg-source-learned" aria-pressed={source === 'learned'}
+                  onClick={() => changeSource('learned')}>⭐ 已学词</button>
+              </div>
+              <p className="wg-pick-label">🧩 选单元</p>
+              <div className="wg-unit-chips" role="group" aria-label="选择单元">
+                <button type="button" className={`chip${unit === '' ? ' active' : ''}`}
+                  data-testid="wg-unit-all" aria-pressed={unit === ''}
+                  onClick={() => setUnit('')}>全部单元</button>
+                {units.map((u) => (
+                  <button type="button" key={u.slug} className={`chip${unit === u.slug ? ' active' : ''}`}
+                    data-testid={`wg-unit-${u.slug}`} aria-pressed={unit === u.slug}
+                    onClick={() => setUnit(u.slug)}>{u.emoji} {u.titleZh || u.title}</button>
+                ))}
+              </div>
+              <p className="wg-pick-current">
+                当前：{source === 'eng3a' ? '三年级英语' : source === 'starlight' ? '预备级' : '已学词'}
+                {currentUnit ? ` · ${currentUnit.titleZh || currentUnit.title}` : ' · 全部单元'}
+              </p>
+            </div>
             <div className="wg-config">
               <label>局时
                 <select value={config.duration} onChange={(e) => setConfig({ ...config, duration: Number(e.target.value) })} data-testid="wg-cfg-duration">
