@@ -88,7 +88,8 @@ export default defineConfig({
       },
       workbox: {
         // 预缓存所有静态资源,支持离线使用
-        globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,webp,ico,woff,woff2}'],
+        // gif 为 pvz-edu 游戏的阳光动画（public/pvz-edu/images/sun.gif），离线也要能用
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,gif,webp,ico,woff,woff2}'],
         // 让新的 Service Worker 立即激活并接管所有客户端,
         // 避免"必须关闭所有标签页再重开才能更新"的问题
         skipWaiting: true,
