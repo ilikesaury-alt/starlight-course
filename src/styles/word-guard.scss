@@ -1,13 +1,12 @@
-// 单词守卫战 · 真·实时塔防战场（PACE 纸页独立页）
-// 所有规则挂在 .word-guard / .wg- 作用域，不改共享类；动效自带 reduced-motion 收尾。
+// 单词守卫战 · 真实 PVZ 素材战场（PACE 纸页外壳 + 游戏内原版视觉）
+// 所有规则挂在 .word-guard / .wg- 作用域；动效自带 reduced-motion 收尾。
 @use 'mixins' as *;
 
 .word-guard.wg-sheet {
   @include paper-sheet;
   --wg-hue: #16a34a;
   --wg-soft: #dcfce7;
-  --wg-ink: #14532d;
-  max-width: 720px;
+  max-width: 900px;
   margin: 12px auto;
 }
 
@@ -23,14 +22,32 @@
 .wg-title { font-size: 26px; margin: 14px 0 4px; }
 .wg-sub { font-size: 15px; color: #6b7280; margin: 0 0 8px; }
 
-// 开始卡
-.wg-setup-card {
-  text-align: center; background: var(--wg-soft);
-  border: 1px solid var(--wg-hue); border-radius: 16px; padding: 24px 20px; margin-top: 16px;
+.btn-reset { background: none; border: none; cursor: pointer; color: var(--brand-deep); font: inherit; }
+
+// 主菜单
+.wg-menu { text-align: center; padding: 16px 0; }
+.wg-menu-art { display: flex; justify-content: center; align-items: flex-end; gap: 30px; height: 110px; margin-bottom: 18px; img { height: 100px; object-fit: contain; } }
+.wg-menu-btn {
+  display: flex; align-items: center; gap: 14px; width: min(100%, 420px);
+  min-height: 72px; margin: 10px auto; padding: 12px 20px;
+  background: var(--wg-soft); border: 2px solid var(--wg-hue); border-radius: 16px;
+  cursor: pointer; text-align: left; transition: transform 120ms;
+  svg { color: var(--wg-hue); flex-shrink: 0; }
+  span { display: flex; flex-direction: column; }
+  b { font-size: 18px; color: #14532d; }
+  small { font-size: 13px; color: #4b5563; }
+  &:hover { transform: translateY(-2px); }
+  &:active { transform: scale(0.98); }
+  &:focus-visible { @include focus-ring(var(--wg-hue)); }
+  &--duel { background: #fef3c7; border-color: #d97706; svg { color: #d97706; } }
 }
-.wg-setup-emoji { font-size: 44px; line-height: 1.2; margin-bottom: 8px; }
-.wg-setup-card p { font-size: 16px; line-height: 1.6; margin: 8px 0 16px; }
-.wg-rules { list-style: none; padding: 0; margin: 0 auto 20px; max-width: 400px; text-align: left; li { font-size: 15px; line-height: 1.9; } }
+.wg-credit { font-size: 11px; color: #9ca3af; margin-top: 20px; line-height: 1.5; }
+
+// 配置页
+.wg-setup-card { text-align: center; background: var(--wg-soft); border: 1px solid var(--wg-hue); border-radius: 16px; padding: 24px 20px; margin-top: 16px; h2 { font-size: 22px; margin: 0 0 18px; color: #14532d; } }
+.wg-config { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; max-width: 520px; margin: 0 auto 18px; text-align: left; label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 700; color: #374151; } select { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; background: #fff; } }
+.wg-rules { font-size: 14px; color: #4b5563; line-height: 1.8; p { margin: 4px 0; } }
+.wg-setup-actions { display: flex; justify-content: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
 
 .wg-start-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -45,114 +62,66 @@
 // 状态条
 .wg-status {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 8px 14px; font-size: 15px; font-weight: 700; color: var(--wg-ink);
-  margin: 12px 0 8px;
+  gap: 8px 14px; font-size: 15px; font-weight: 700; color: #14532d; margin: 12px 0 8px;
   span { display: inline-flex; align-items: center; gap: 4px; }
 }
 .wg-sun { color: #b45309; }
 .wg-wave { color: var(--wg-hue); }
 
-// 战场（3 轨 × 7 格）
+// 战场：只取原图 x∈[235,1027] y∈[55,555] 的草坪区（792×500 = 9×88 × 5×100）
+// 用固定内框 + 负偏移裁掉左侧房子与右侧公路，格子才能准确落在草坪上。
 .wg-field {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 7 / 3;
-  border: 3px solid #86efac;
-  border-radius: 14px;
-  background: #dcfce7;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px #bbf7d0;
+  position: relative; width: 100%; aspect-ratio: 792 / 500;
+  border: 3px solid #4e2c12; border-radius: 8px;
+  overflow: hidden; background: #7bb661;
 }
-.wg-grid {
-  position: absolute; inset: 0;
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: repeat(3, 1fr);
+.wg-bg {
+  position: absolute; pointer-events: none;
+  // 图 1400×600：草坪起点 (235,55)，按容器宽度缩放后取 792×500 部分
+  width: calc(100% * 1400 / 792); height: calc(100% * 600 / 500);
+  left: calc(-100% * 235 / 792); top: calc(-100% * 55 / 500);
+  object-fit: fill; image-rendering: auto;
 }
-.wg-cell {
-  border: 1px dashed #86efac;
-  background: transparent;
-  cursor: default;
-  transition: background 120ms;
-  &.is-target { cursor: pointer; &:hover { background: rgba(22, 163, 74, 0.16); } }
-  &:focus-visible { @include focus-ring(var(--wg-hue)); }
+.wg-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(5, 1fr); }
+.wg-cell { border: 1px dashed transparent; background: transparent; cursor: default; padding: 0;
+  &.is-target { cursor: pointer; &:hover { background: rgba(255, 255, 255, 0.28); border-color: rgba(255,255,255,.6); } }
+  &:focus-visible { @include focus-ring(#fff); }
 }
-.wg-grid > .wg-cell:nth-child(odd) { background: rgba(255, 255, 255, 0.18); }
+.wg-entity, .wg-bullet, .wg-sun-drop {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 2;
+}
+.wg-sprite { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 2px 1px rgba(0,0,0,.25)); }
+.wg-entity { width: 11%; height: 20%; }
+.wg-entity--enemy { width: 10%; height: 24%; z-index: 3; }
+.wg-zombie { transform: scaleX(-1); }
+.wg-hat { position: absolute; top: -6%; left: 30%; width: 42%; height: 30%; z-index: 4; transform: scaleX(-1); }
+.wg-bullet { width: 2.2%; height: 4%; z-index: 3; }
+.wg-sun-drop { pointer-events: auto; width: 7%; height: 13%; cursor: pointer; background: none; border: none; padding: 0; img { width: 100%; height: 100%; } &:focus-visible { @include focus-ring(#f59e0b); } }
+.wg-mower { position: absolute; left: 0; width: 6%; height: 16%; transform: translateY(-50%); z-index: 2; pointer-events: none; }
+.wg-hpbar { position: absolute; left: 15%; right: 15%; bottom: 2%; height: 4px; background: rgba(0,0,0,.4); border-radius: 2px; overflow: hidden; i { display: block; height: 100%; background: #4ade80; transition: width 150ms; } }
+.wg-entity--enemy .wg-hpbar i { background: #ef4444; }
 
-// 场上实体：left/top 由引擎驱动（百分比），中心对齐
-.wg-plant, .wg-enemy, .wg-bullet, .wg-sun-drop {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 2;
-}
-.wg-plant {
-  font-size: clamp(20px, 4.2vw, 34px);
-  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.15));
-  animation: wg-sway 2.4s ease-in-out infinite;
-}
-.wg-enemy {
-  font-size: clamp(20px, 4.2vw, 34px);
-  animation: wg-hop 0.9s ease-in-out infinite;
-  &.is-slow { filter: hue-rotate(160deg) brightness(1.1); animation-duration: 1.8s; }
-}
-.wg-bullet {
-  width: 12px; height: 12px; border-radius: 50%;
-  background: #65a30d; border: 2px solid #fff;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.2);
-  z-index: 3;
-  &.is-ice { background: #38bdf8; }
-}
-.wg-sun-drop {
-  pointer-events: auto;
-  font-size: clamp(22px, 4vw, 30px);
-  background: none; border: none; cursor: pointer;
-  animation: wg-sway 2s ease-in-out infinite;
-  filter: drop-shadow(0 0 6px #fde047);
-  &:focus-visible { @include focus-ring(#f59e0b); }
-}
-// 血条
-.wg-hpbar {
-  position: absolute; left: 12%; right: 12%; bottom: -4px; height: 4px;
-  background: rgba(0, 0, 0, 0.25); border-radius: 2px; overflow: hidden;
-  i { display: block; height: 100%; background: #ef4444; transition: width 150ms; }
-}
-
-// 植物卡
-.wg-cards {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px;
-}
+// 植物卡（真实卡片图）
+.wg-cards { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 14px; }
 .wg-card {
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  min-height: 78px; padding: 8px 4px;
-  background: var(--card); border: 2px solid var(--line); border-radius: 14px;
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  min-height: 72px; padding: 4px 2px; background: #dbeafe; border: 2px solid #60a5fa; border-radius: 8px;
   cursor: pointer; transition: transform 120ms, border-color 120ms;
+  img { width: 100%; height: 52px; object-fit: contain; pointer-events: none; }
   &:hover:not(:disabled) { transform: translateY(-2px); }
-  &:active:not(:disabled) { transform: scale(0.97); }
+  &:active:not(:disabled) { transform: scale(0.96); }
   &:focus-visible { @include focus-ring(var(--wg-hue)); }
-  &.is-selected { border-color: var(--wg-hue); background: var(--wg-soft); }
-  &.is-disabled { opacity: 0.45; cursor: not-allowed; }
+  &.is-selected { border-color: #16a34a; box-shadow: 0 0 0 2px #16a34a; }
+  &.is-disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(0.6); }
 }
-.wg-card-emoji { font-size: 26px; line-height: 1.1; }
-.wg-card-name { font-size: 13px; font-weight: 800; color: var(--ink); }
-.wg-card-cost { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: #b45309; font-weight: 700; }
+.wg-card-cost { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; color: #b45309; }
 .wg-hint { text-align: center; font-size: 13px; color: #6b7280; margin: 10px 0 0; }
 
-// 答题弹窗（游戏暂停时的遮罩）
-.wg-quiz {
-  position: fixed; inset: 0; z-index: 100;
-  display: flex; align-items: center; justify-content: center;
-  background: rgba(15, 23, 42, 0.45);
-  padding: 20px;
-}
-.wg-quiz-card {
-  width: min(100%, 440px);
-  background: var(--card); border-radius: 20px; padding: 24px 20px;
-  text-align: center; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
-  animation: wg-pop 260ms ease;
-}
+// 答题弹窗
+.wg-quiz { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,.5); padding: 20px; }
+.wg-quiz-card { width: min(100%, 460px); background: var(--card); border-radius: 20px; padding: 24px 20px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.25); animation: wg-pop 260ms ease; }
 .wg-quiz-tag { font-size: 14px; color: var(--wg-hue); font-weight: 700; margin: 0 0 12px; }
-.wg-quiz-prompt { font-size: 20px; color: var(--ink); margin: 0 0 18px; b { font-size: 26px; color: var(--wg-ink); } }
+.wg-quiz-prompt { font-size: 19px; color: var(--ink); margin: 0 0 18px; b { font-size: 26px; color: #14532d; } }
 .wg-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .wg-choice {
   min-height: 54px; font-size: 17px; font-weight: 700; color: var(--ink);
@@ -165,43 +134,51 @@
   &.is-wrong { background: #fef2f2; border-color: #ef4444; color: #b91c1c; }
   &:disabled { cursor: default; }
 }
-.wg-quiz-feedback {
-  margin-top: 16px; padding: 14px; border-radius: 14px;
-  background: #fff7ed; border: 1px solid #fed7aa; font-size: 16px;
-  p { margin: 0 0 10px; }
-}
+.wg-spell { display: flex; gap: 8px; justify-content: center; input { min-height: 46px; padding: 8px 14px; font-size: 17px; border: 2px solid var(--line); border-radius: 12px; flex: 1; max-width: 260px; } }
+.wg-quiz-feedback { margin-top: 16px; padding: 14px; border-radius: 14px; background: #fff7ed; border: 1px solid #fed7aa; font-size: 16px; p { margin: 0 0 10px; } }
 .wg-quiz-actions { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
-.wg-retry-btn, .wg-giveup-btn {
-  min-height: 40px; padding: 8px 18px; font-size: 14px; font-weight: 700;
-  border-radius: 12px; cursor: pointer;
-}
-.wg-retry-btn { color: #fff; background: var(--wg-hue); border: none; }
+.wg-retry-btn, .wg-giveup-btn { min-height: 40px; padding: 8px 18px; font-size: 14px; font-weight: 700; border-radius: 12px; cursor: pointer; }
+.wg-retry-btn { color: #fff; background: var(--wg-hue); border: none; &:disabled { opacity: .5; } }
 .wg-giveup-btn { color: #6b7280; background: var(--card); border: 1px solid var(--line); }
 
-// 结算卡
+// 结算
 .wg-result { text-align: center; margin-top: 16px; }
-.wg-result-card {
-  display: inline-block; background: var(--wg-soft);
-  border: 1px solid var(--wg-hue); border-radius: 18px; padding: 28px 32px;
-  animation: wg-pop 360ms ease;
-}
+.wg-result-card { display: inline-block; background: var(--wg-soft); border: 1px solid var(--wg-hue); border-radius: 18px; padding: 28px 32px; animation: wg-pop 360ms ease; }
 .wg-result-badge { color: var(--wg-hue); margin-bottom: 6px; }
-.wg-result-card h2 { font-size: 24px; margin: 8px 0; color: var(--wg-ink); }
+.wg-result-card h2 { font-size: 24px; margin: 8px 0; color: #14532d; }
 .wg-result-stars { font-size: 34px; letter-spacing: 4px; color: #eab308; margin: 8px 0; }
 .wg-result-detail { font-size: 15px; color: #6b7280; line-height: 1.6; margin-bottom: 20px; }
 .wg-result-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .wg-result-link { font-size: 14px; color: var(--brand-deep); text-decoration: none; &:hover { text-decoration: underline; } }
 
-// 本地 keyframes（不依赖全局，项目里 wiggle/float/sparkle 并未真正定义）
-@keyframes wg-sway { 0%, 100% { transform: translate(-50%, -50%) rotate(-5deg); } 50% { transform: translate(-50%, -50%) rotate(5deg); } }
-@keyframes wg-hop { 0%, 100% { transform: translate(-50%, -50%); } 50% { transform: translate(-50%, calc(-50% - 4px)); } }
-@keyframes wg-pop { 0% { transform: scale(1); } 50% { transform: scale(1.12); } 100% { transform: scale(1); } }
+// 双人对战
+.wg-duel { margin-top: 12px; }
+.wg-duel-round { text-align: center; font-size: 15px; font-weight: 800; color: #92400e; background: #fef3c7; border-radius: 10px; padding: 8px; margin-bottom: 10px; }
+.wg-duel-arena { background: linear-gradient(90deg, #dcfce7 0 50%, #fef3c7 50% 100%); border: 2px solid #86efac; border-radius: 12px; padding: 12px; min-height: 90px; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.wg-duel-token { width: 44px; height: 52px; object-fit: contain; animation: wg-pop 300ms ease; }
+.wg-duel-question { text-align: center; font-size: 22px; margin: 14px 0; span b { color: #14532d; font-size: 28px; } }
+.wg-duel-players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.wg-duel-side { background: #f8fafc; border: 2px solid var(--line); border-radius: 14px; padding: 12px; text-align: center; &.is-plant { border-color: #16a34a; } &.is-zombie { border-color: #d97706; } h3 { font-size: 16px; margin: 0 0 6px; } }
+.wg-duel-hp { font-size: 18px; letter-spacing: 2px; }
+.wg-duel-meta { font-size: 12px; color: #6b7280; margin: 4px 0; }
+.wg-duel-units { display: flex; justify-content: center; gap: 2px; min-height: 40px; }
+.wg-duel-unit { width: 34px; height: 40px; object-fit: contain; }
+.wg-duel-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.wg-duel-choice { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 42px; font-size: 14px; font-weight: 700; background: #fff; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; small { color: #9ca3af; font-size: 10px; } &:hover:not(:disabled) { background: var(--wg-soft); } &:disabled { opacity: .5; cursor: not-allowed; } }
+.wg-duel-fb { font-size: 13px; font-weight: 700; margin: 8px 0 0; &.ok { color: #15803d; } &.no { color: #b91c1c; } }
+.wg-duel-over { text-align: center; font-size: 20px; font-weight: 800; color: #b45309; margin-top: 12px; animation: wg-pop 400ms ease; }
+
+// 家长面板
+.wg-parent { margin-top: 24px; border-top: 2px dashed var(--line); padding-top: 16px; h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; } }
+.wg-parent-card { background: #f8fafc; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 12px 0; h3 { display: flex; align-items: center; gap: 6px; font-size: 15px; margin: 0 0 8px; } p { font-size: 14px; color: #374151; margin: 4px 0; } }
+.wg-muted { color: #9ca3af !important; font-size: 13px !important; }
+.wg-stat-list { list-style: none; padding: 0; margin: 10px 0; max-height: 220px; overflow-y: auto; li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 5px 8px; border-bottom: 1px solid #e5e7eb; &.is-weak { background: #fef2f2; color: #b91c1c; } } }
+.wg-bank textarea { width: 100%; min-height: 64px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; font-family: monospace; resize: vertical; }
+.wg-bank-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.wg-bank-msg { font-size: 13px; color: #b45309; margin-top: 8px !important; }
+
+@keyframes wg-pop { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .word-guard.wg-sheet *,
-  .word-guard.wg-sheet *::before,
-  .word-guard.wg-sheet *::after {
-    animation: none !important;
-    transition: none !important;
-  }
+  .word-guard.wg-sheet *, .word-guard.wg-sheet *::before, .word-guard.wg-sheet *::after { animation: none !important; transition: none !important; }
 }

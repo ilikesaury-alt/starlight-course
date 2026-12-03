@@ -1,34 +1,36 @@
 // 单词守卫战 · 纯游戏引擎（无 React 依赖，可单测）
-// 真·实时塔防：敌人推进 / 植物自动射击 / 子弹碰撞 / 冰减速 / 坚果阻挡 /
-// 阳光收集 / 波次调度 / 胜负判定。tickWorld 纯函数返回新世界，不 mutate 输入。
-// 所有数值集中在常量区，手感不对只改这里。
+// 对标 pvz-edu：5×9 草坪 / 7 种植物 / 3 种僵尸 / 小推车 / 答题种植 / 双人对战。
+// tickWorld 纯函数返回新世界，不 mutate 输入。所有数值集中在常量区。
 
 import { buildRound, type WordGuardQuestion } from './wordGuard'
 import type { Word } from './starlight'
 
-export const ROWS = 3
-export const COLS = 7
+export const ROWS = 5
+export const COLS = 9
 export const LIVES = 3
-export const START_SUN = 100
-export const SUN_INTERVAL = 7
+export const START_SUN = 150
+export const SUN_INTERVAL = 9
 export const SUN_VALUE = 25
-export const SUN_TTL = 11
-export const WAVE_GAP = 3
-export const SPAWN_GAP = 1.1
-export const BULLET_SPEED = 4.5
-export const ICE_SLOW = 3
+export const SUN_TTL = 12
+export const BULLET_SPEED = 5.5
 
+// 植物定义：cost/hp/dmg/rate/shots/特殊。帧数对齐 pvz-edu 素材。
 export const PLANTS = {
-  pea: { cost: 50, hp: 6, interval: 1.4, damage: 2, emoji: '🌱', label: '豌豆守卫' },
-  wallnut: { cost: 25, hp: 20, interval: 0, damage: 0, emoji: '🌰', label: '坚果墙' },
-  ice: { cost: 75, hp: 6, interval: 2, damage: 1, emoji: '❄️', label: '冰豆守卫' },
+  sunflower: { name: '向日葵', cost: 50, hp: 300, produce: 9, idle: 18, emoji: '🌻', card: 'SunFlower.png' },
+  wallnut: { name: '坚果墙', cost: 50, hp: 1200, idle: 16, emoji: '🌰', card: 'WallNut.png' },
+  peashooter: { name: '豌豆射手', cost: 100, hp: 300, dmg: 20, rate: 1.4, shots: 1, idle: 8, attack: 8, emoji: '🌱', card: 'Peashooter.png' },
+  repeater: { name: '双发射手', cost: 200, hp: 300, dmg: 20, rate: 1.4, shots: 2, idle: 15, attack: 15, emoji: '🌿', card: 'Repeater.png' },
+  gatlingpea: { name: '机枪豌豆', cost: 175, hp: 300, dmg: 20, rate: 1.6, shots: 4, idle: 13, attack: 13, emoji: '🔫', card: 'GatlingPea.png' },
+  cherrybomb: { name: '樱桃炸弹', cost: 150, hp: 100, boom: true, idle: 7, attack: 5, emoji: '🍒', card: 'CherryBomb.png' },
+  chomper: { name: '大嘴花', cost: 150, hp: 300, chomp: true, chewTime: 3.5, idle: 13, attack: 9, digest: 6, emoji: '🪴', card: 'Chomper.png' },
 } as const
 export type PlantType = keyof typeof PLANTS
+export const PLANT_KEYS = Object.keys(PLANTS) as PlantType[]
 
 export const ENEMIES = {
-  normal: { hp: 3, speed: 0.12, emoji: '👾', label: '普通怪' },
-  runner: { hp: 2, speed: 0.25, emoji: '🏃', label: '快跑怪' },
-  bucket: { hp: 8, speed: 0.08, emoji: '🪣', label: '铁桶怪' },
+  normal: { name: '普通僵尸', hp: 180, speed: 0.12, emoji: '🧟' },
+  cone: { name: '路障僵尸', hp: 360, speed: 0.12, emoji: '🧟‍♂️' },
+  bucket: { name: '铁桶僵尸', hp: 600, speed: 0.1, emoji: '🧟‍♀️' },
 } as const
 export type EnemyType = keyof typeof ENEMIES
 
@@ -41,6 +43,10 @@ export interface Plant {
   hp: number
   maxHp: number
   cooldown: number
+  /** 向日葵产阳光计时 / 大嘴花咀嚼计时 */
+  timer: number
+  digesting: boolean
+  bornAt: number
 }
 export interface Enemy {
   id: number
@@ -49,28 +55,27 @@ export interface Enemy {
   x: number
   hp: number
   maxHp: number
-  slowUntil: number
+  eating: boolean
 }
 export interface Bullet {
   id: number
   row: number
   x: number
   damage: number
-  ice: boolean
 }
 export interface Sun {
   id: number
   row: number
   x: number
   ttl: number
+  /** 天降(true) 还是向日葵产出 */
+  sky: boolean
 }
-interface Spawn {
-  type: EnemyType
+export interface Lawnmower {
   row: number
-  at: number
-  wave: number
+  used: boolean
+  x: number
 }
-
 export type WorldStatus = 'playing' | 'won' | 'lost'
 
 export interface World {
@@ -82,121 +87,125 @@ export interface World {
   kills: number
   seq: number
   speedScale: number
+  damageScale: number
   enemies: Enemy[]
   plants: Plant[]
   bullets: Bullet[]
   suns: Sun[]
-  spawnQueue: Spawn[]
+  mowers: Lawnmower[]
+  spawnQueue: { type: EnemyType; row: number; at: number; wave: number }[]
   sunTimer: number
   questions: WordGuardQuestion[]
   questionIdx: number
   words: Word[]
   seed: number
-  /** winTest 模式的延迟结算时间（秒）；普通模式为 0 */
   winDelay: number
+  totalWaves: number
+  duration: number
+  correctCount: number
+  answerCount: number
 }
 
 interface WorldOptions {
-  /** 测试用：加速游戏（敌人速度 ×12、波次时间压缩） */
   fast?: boolean
-  /** 测试用：跳过全部波次，延迟结算（给 e2e 留出答题时间） */
   winTest?: boolean
+  /** 局时档位：2/3/5 分钟 */
+  duration?: number
+  /** 敌人速度倍率 */
+  speedScale?: number
+  /** 植物攻击力倍率 */
+  damageScale?: number
 }
 
-const WAVES: EnemyType[][] = [
-  ['normal', 'normal', 'normal'],
-  ['normal', 'runner', 'normal', 'runner'],
-  ['normal', 'normal', 'bucket', 'runner', 'normal'],
-  ['runner', 'normal', 'bucket', 'normal', 'runner', 'normal'],
-  ['normal', 'bucket', 'runner', 'normal', 'bucket', 'runner', 'normal', 'bucket'],
-]
+function buildWaves(duration: number): EnemyType[][] {
+  const base: EnemyType[][] = [
+    ['normal', 'normal', 'normal'],
+    ['normal', 'cone', 'normal', 'normal'],
+    ['normal', 'cone', 'bucket', 'normal', 'cone'],
+    ['cone', 'normal', 'bucket', 'normal', 'cone', 'normal'],
+    ['normal', 'bucket', 'cone', 'normal', 'bucket', 'cone', 'normal', 'bucket'],
+  ]
+  // 2 分钟用前 3 波，3 分钟用前 4 波，5 分钟全 5 波
+  return base.slice(0, duration <= 2 ? 3 : duration === 3 ? 4 : 5)
+}
 
 export function createWorld(words: Word[], seed: number, opts: WorldOptions = {}): World {
-  const fast = opts.fast ? 12 : 1
-  const spawnQueue: Spawn[] = []
+  const duration = opts.duration ?? 5
+  const fast = opts.fast ? 10 : 1
+  const waves = buildWaves(duration)
+  const spawnQueue: World['spawnQueue'] = []
   if (!opts.winTest) {
     let at = 2
-    WAVES.forEach((wave, wi) => {
+    waves.forEach((wave, wi) => {
       wave.forEach((type, i) => {
         spawnQueue.push({ type, row: i % ROWS, at, wave: wi + 1 })
-        at += SPAWN_GAP
+        at += 1.1
       })
-      at += WAVE_GAP
+      at += 3
     })
     if (fast !== 1) spawnQueue.forEach((s) => (s.at = s.at / fast))
   }
   return {
-    time: 0,
-    status: 'playing',
-    wave: 1,
-    lives: LIVES,
-    sun: START_SUN,
-    kills: 0,
-    seq: 1,
-    speedScale: fast,
-    enemies: [],
-    plants: [],
-    bullets: [],
-    suns: [],
+    time: 0, status: 'playing', wave: 1, lives: LIVES,
+    sun: START_SUN, kills: 0, seq: 1,
+    speedScale: (opts.speedScale ?? 1) * fast,
+    damageScale: opts.damageScale ?? 1,
+    enemies: [], plants: [], bullets: [], suns: [],
+    mowers: Array.from({ length: ROWS }, (_, row) => ({ row, used: false, x: 0 })),
     spawnQueue,
     sunTimer: SUN_INTERVAL / (fast === 1 ? 1 : 2),
     questions: buildRound(words, seed, 40),
-    questionIdx: 0,
-    words,
-    seed,
+    questionIdx: 0, words, seed,
     winDelay: opts.winTest ? 5 : 0,
+    totalWaves: waves.length, duration,
+    correctCount: 0, answerCount: 0,
   }
 }
 
-/** 当前第几波：看下一个待出生敌人，全部出生后显示最后一波 */
 export function waveOf(w: World): number {
   const next = w.spawnQueue.find((s) => s.at > w.time)
-  return next ? next.wave : WAVES.length
+  return next ? next.wave : w.totalWaves
 }
 
-/** 能否种某植物（阳光够） */
 export function canPlant(w: World, type: PlantType): boolean {
   return w.status === 'playing' && w.sun >= PLANTS[type].cost
 }
 
-/** 种下植物：扣阳光、放到格子中心。调用前请先 canPlant */
 export function addPlant(w: World, type: PlantType, row: number, col: number): World {
   if (!canPlant(w, type)) return w
-  const id = w.seq
+  if (w.plants.some((p) => p.row === row && p.col === col)) return w
   const spec = PLANTS[type]
   const plant: Plant = {
-    id,
-    type,
-    row,
-    col,
-    x: col + 0.5,
-    hp: spec.hp,
-    maxHp: spec.hp,
-    cooldown: spec.interval,
+    id: w.seq, type, row, col, x: col + 0.5,
+    hp: spec.hp, maxHp: spec.hp, cooldown: 0,
+    timer: 'produce' in spec ? spec.produce : ('chewTime' in spec ? spec.chewTime : 0),
+    digesting: false, bornAt: w.time,
   }
-  return { ...w, sun: w.sun - spec.cost, seq: id + 1, plants: [...w.plants, plant] }
+  return { ...w, sun: w.sun - spec.cost, seq: w.seq + 1, plants: [...w.plants, plant] }
 }
 
-/** 收集阳光（按 id，只加一次——收集后该阳光被移除） */
 export function collectSun(w: World, id: number): World {
   const sun = w.suns.find((s) => s.id === id)
   if (!sun) return w
   return { ...w, sun: w.sun + SUN_VALUE, suns: w.suns.filter((s) => s.id !== id) }
 }
 
-/** 消费一道题（题用完则换 seed 重新生成一批） */
 export function consumeQuestion(w: World): { world: World; question: WordGuardQuestion | null } {
   const q = w.questions[w.questionIdx]
   if (q) return { world: { ...w, questionIdx: w.questionIdx + 1 }, question: q }
   const questions = buildRound(w.words, w.seed + w.questionIdx + 1, 40)
-  // questionIdx=1：questions[0] 本帧已消费，下次从 [1] 继续，避免重复
+  return { world: { ...w, questions, questionIdx: 1 }, question: questions[0] ?? null }
+}
+
+/** 答对/答错记录（对战与单人共用） */
+export function recordAnswer(w: World, correct: boolean): World {
   return {
-    world: { ...w, questions, questionIdx: 1 },
-    question: questions[0] ?? null,
+    ...w,
+    answerCount: w.answerCount + 1,
+    correctCount: w.correctCount + (correct ? 1 : 0),
   }
 }
 
-/** 推进一帧：dt 秒。纯函数，返回新世界 */
 export function tickWorld(w: World, dt: number): World {
   if (w.status !== 'playing') return w
   const delta = Math.min(Math.max(dt, 0), 0.05)
@@ -205,98 +214,112 @@ export function tickWorld(w: World, dt: number): World {
   let lives = w.lives
   let kills = w.kills
 
-  // 1) 到点出生
+  // 出生
   const enemies: Enemy[] = w.enemies.map((e) => ({ ...e }))
-  const pending: Spawn[] = []
+  const pending: World['spawnQueue'] = []
   for (const s of w.spawnQueue) {
     if (s.at <= now) {
       const spec = ENEMIES[s.type]
-      enemies.push({
-        id: seq++,
-        type: s.type,
-        row: s.row,
-        x: COLS + 0.2,
-        hp: spec.hp,
-        maxHp: spec.hp,
-        slowUntil: 0,
-      })
-    } else {
-      pending.push(s)
-    }
+      enemies.push({ id: seq++, type: s.type, row: s.row, x: COLS - 0.3, hp: spec.hp, maxHp: spec.hp, eating: false })
+    } else pending.push(s)
   }
 
-  // 2) 植物冷却与射击（本帧内改私有克隆，不影响输入）
+  // 植物行为
   const plants = w.plants.map((p) => ({ ...p }))
   const bullets = w.bullets.slice()
+  const suns = w.suns.map((s) => ({ ...s }))
   for (const p of plants) {
     const spec = PLANTS[p.type]
-    if (!spec.damage) continue
+    if ('produce' in spec) {
+      p.timer -= delta
+      if (p.timer <= 0) {
+        suns.push({ id: seq++, row: p.row, x: p.x, ttl: SUN_TTL, sky: false })
+        p.timer = spec.produce
+      }
+      continue
+    }
+    if ('boom' in spec) {
+      // 樱桃炸弹：种下 0.6s 后爆炸，3×3 范围秒杀
+      if (now - p.bornAt > 0.6) {
+        for (const e of enemies) {
+          if (e.hp > 0 && Math.abs(e.row - p.row) <= 1 && Math.abs(e.x - p.x) <= 1.5) e.hp = 0
+        }
+        p.hp = 0
+      }
+      continue
+    }
+    if ('chomp' in spec) {
+      if (p.digesting) {
+        p.timer -= delta
+        if (p.timer <= 0) p.digesting = false
+        continue
+      }
+      const prey = enemies.find((e) => e.hp > 0 && e.row === p.row && e.x > p.x && e.x - p.x < 1.2)
+      if (prey) {
+        prey.hp = 0
+        p.digesting = true
+        p.timer = spec.chewTime
+      }
+      continue
+    }
+    if (!('dmg' in spec)) continue
     p.cooldown -= delta
-    if (p.cooldown > 0) continue
     const target = enemies
       .filter((e) => e.hp > 0 && e.row === p.row && e.x > p.x)
       .sort((a, b) => a.x - b.x)[0]
-    if (!target) {
-      p.cooldown = 0
-      continue
+    if (p.cooldown > 0 || !target) continue
+    for (let i = 0; i < (spec.shots ?? 1); i++) {
+      bullets.push({ id: seq++, row: p.row, x: p.x + 0.3 + i * 0.12, damage: spec.dmg * w.damageScale })
     }
-    bullets.push({
-      id: seq++,
-      row: p.row,
-      x: p.x + 0.3,
-      damage: spec.damage,
-      ice: p.type === 'ice',
-    })
-    p.cooldown = spec.interval
+    p.cooldown = spec.rate
   }
 
-  // 3) 子弹飞行 + 碰撞
+  // 子弹飞行/碰撞
   const liveBullets: Bullet[] = []
   for (const b of bullets) {
     const nx = b.x + BULLET_SPEED * delta
-    const hit = enemies.find(
-      (e) => e.hp > 0 && e.row === b.row && e.x <= nx + 0.15 && e.x >= b.x - 0.15,
-    )
-    if (hit) {
-      hit.hp -= b.damage
-      if (b.ice) hit.slowUntil = now + ICE_SLOW
-      continue
-    }
-    if (nx < COLS + 0.6) liveBullets.push({ ...b, x: nx })
+    const hit = enemies.find((e) => e.hp > 0 && e.row === b.row && e.x <= nx + 0.2 && e.x >= b.x - 0.2)
+    if (hit) { hit.hp -= b.damage; continue }
+    if (nx < COLS + 0.5) liveBullets.push({ ...b, x: nx })
   }
 
-  // 4) 敌人移动 / 啃咬 / 到终点
+  // 敌人移动 / 啃咬 / 小推车 / 到终点
+  const mowers = w.mowers.map((m) => ({ ...m }))
   const moved: Enemy[] = []
   for (const e of enemies) {
     if (e.hp <= 0) continue
-    // 同行左侧紧邻的植物挡路 → 啃咬它、停止前进
-    const blocker = plants.find((p) => p.row === e.row && p.x < e.x && e.x - p.x < 0.7)
+    const blocker = plants.find((p) => p.row === e.row && p.x < e.x && e.x - p.x < 0.8 && !p.digesting)
     if (blocker) {
-      blocker.hp -= 6 * delta
+      e.eating = true
+      blocker.hp -= 100 * delta
     } else {
-      const slow = e.slowUntil > now ? 0.5 : 1
-      e.x -= ENEMIES[e.type].speed * slow * w.speedScale * delta
+      e.eating = false
+      e.x -= ENEMIES[e.type].speed * w.speedScale * delta
     }
-    // 敌人中心到达首格左缘（x<=0.1）就算闯进基地
-    if (e.x <= 0.1) {
-      lives -= 1
+    if (e.x <= 0.2) {
+      const mower = mowers.find((m) => m.row === e.row && !m.used)
+      if (mower) {
+        // 小推车清掉本行全部敌人，一次性
+        mower.used = true
+        for (const other of enemies) if (other.row === e.row) other.hp = 0
+      } else {
+        lives -= 1
+      }
       continue
     }
     moved.push(e)
   }
   kills += enemies.filter((e) => e.hp <= 0).length
 
-  // 5) 阳光 TTL + 天降
-  const suns = w.suns
-    .filter((s) => s.ttl > delta)
-    .map((s) => ({ ...s, ttl: s.ttl - delta }))
+  // 阳光 TTL / 天降
+  const keptSuns = suns.filter((s) => s.ttl > delta).map((s) => ({ ...s, ttl: s.ttl - delta }))
   let sunTimer = w.sunTimer - delta
   if (sunTimer <= 0) {
-    suns.push({ id: seq++, row: seq % ROWS, x: 1 + (seq % (COLS - 1)), ttl: SUN_TTL })
+    keptSuns.push({ id: seq++, row: seq % ROWS, x: 1 + (seq % (COLS - 1)), ttl: SUN_TTL, sky: true })
     sunTimer = SUN_INTERVAL / (w.speedScale === 1 ? 1 : 2)
   }
 
-  // 6) 胜负
+  // 胜负
   let status: WorldStatus = 'playing'
   let winDelay = w.winDelay
   if (lives <= 0) status = 'lost'
@@ -306,20 +329,12 @@ export function tickWorld(w: World, dt: number): World {
   }
 
   return {
-    ...w,
-    time: now,
-    winDelay,
-    status,
-    wave: waveOf({ ...w, spawnQueue: pending, time: now }),
-    lives,
-    sun: w.sun,
-    kills,
-    seq,
+    ...w, time: now, status, winDelay, wave: waveOf({ ...w, spawnQueue: pending, time: now }),
+    lives, kills, seq,
     enemies: moved,
     plants: plants.filter((p) => p.hp > 0),
     bullets: liveBullets,
-    suns,
-    spawnQueue: pending,
-    sunTimer,
+    suns: keptSuns,
+    mowers, spawnQueue: pending, sunTimer,
   }
 }
