@@ -1,11 +1,13 @@
 // 单词守卫战 · iframe ↔ 原生 PVZ 游戏桥接（薄桥）
-// 游戏在 iframe 里独立运行（完整 PVZ 手感），本组件只做三件事：
+// 游戏在 iframe 里独立运行（完整 PVZ 手感），本组件做四件事：
 //   1) 加载后 postMessage WG_INIT 注入课本词库与配置
 //   2) 收 WG_ANSWER → 统计/错题本/周报
 //   3) 收 WG_SETTLED → 结算回调
+//   4) 收 WG_SPEAK → 用项目统一 TTS 链朗读听音题（游戏内无音源）
 // origin 用 '*' + 随机 token 校验（Electron file:// 下 origin 为 null）。
 import { useEffect, useRef } from 'react'
 import type { WordGuardQuestion } from '@/data/wordGuard'
+import { speakText } from '@/utils/speakService'
 
 interface WgConfig {
   duration?: number
@@ -55,6 +57,9 @@ export default function WordGuardIframe({ questions, config, onAnswer, onSettled
           win: !!p.win, kills: Number(p.kills) || 0,
           correct: Number(p.correct) || 0, total: Number(p.total) || 0,
         })
+      } else if (d.type === 'WG_SPEAK' && d.text) {
+        // 听音题：用项目统一兜底链发音（慢速，适合儿童）
+        speakText(String(d.text), { lang: 'en', slow: true })
       }
     }
     window.addEventListener('message', onMessage)

@@ -22,17 +22,16 @@ import { quizStars } from '@/utils/stars'
 import WordGuardIframe from '@/components/WordGuardIframe'
 
 type Phase = 'menu' | 'setup' | 'play' | 'report'
-type AnswerMode = 'choice' | 'spell'
 interface Config {
   duration: number
   zspeed: number
   ppower: number
-  answerMode: AnswerMode
 }
-const DEFAULT_CONFIG: Config = { duration: 180, zspeed: 1, ppower: 1, answerMode: 'choice' }
+const DEFAULT_CONFIG: Config = { duration: 180, zspeed: 1, ppower: 1 }
 
 export default function WordGuardPage() {
   const lessonCompleted = useCourseStore((s) => s.lessonCompleted)
+  const grade = useCourseStore((s) => s.profile.grade)
   const recordActivity = useCourseStore((s) => s.recordActivity)
   const addWrongWord = useCourseStore((s) => s.addWrongWord)
   const addStars = useCourseStore((s) => s.addStars)
@@ -53,8 +52,12 @@ export default function WordGuardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lessonCompleted, bankVersion],
   )
-  // 一局固定 40 题（游戏循环复用），seed 每局变化 → 题目不同
-  const questions = useMemo(() => buildRound(pool, roundSeed || Date.now(), 40), [pool, roundSeed])
+  // 一局固定 40 题：四种题型按年级比例混合，seed 每局变化 → 题目不同
+  const questions = useMemo(
+    () => buildRound(pool, roundSeed || Date.now(), 40, grade, lessonCompleted),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pool, roundSeed, grade],
+  )
 
   const start = () => {
     setRoundSeed(Date.now())
@@ -132,12 +135,10 @@ export default function WordGuardPage() {
                   <option value={0.7}>弱</option><option value={1}>标准</option><option value={1.4}>强</option>
                 </select>
               </label>
-              <label>答题形式
-                <select value={config.answerMode} onChange={(e) => setConfig({ ...config, answerMode: e.target.value as AnswerMode })} data-testid="wg-cfg-answer">
-                  <option value="choice">四选一（点选）</option><option value="spell">拼写（键盘输入）</option>
-                </select>
-              </label>
             </div>
+            <p className="wg-mix-note" data-testid="wg-cfg-answer">
+              🎯 本局四种玩法混合：认一认 · 听一听 · 拼一拼 · 用一用（按 {grade === 'pre' || grade === 'g1' || grade === 'g2' ? '低' : grade === 'g5' || grade === 'g6' ? '高' : '中'} 年级比例）
+            </p>
             <div className="wg-rules">
               <p>✅ 先收阳光，点守卫卡片，再点草坪空格</p>
               <p>📝 答对单词题才能种下守卫（答题时游戏暂停）</p>
@@ -156,7 +157,7 @@ export default function WordGuardPage() {
           <WordGuardIframe
             key={roundSeed}
             questions={questions}
-            config={{ duration: config.duration, zspeed: config.zspeed, ppower: config.ppower, answerMode: config.answerMode }}
+            config={{ duration: config.duration, zspeed: config.zspeed, ppower: config.ppower }}
             onAnswer={handleAnswer}
             onSettled={handleSettled}
           />

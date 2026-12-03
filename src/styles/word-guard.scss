@@ -43,6 +43,7 @@
 // 配置页
 .wg-setup-card { text-align: center; background: var(--wg-soft); border: 1px solid var(--wg-hue); border-radius: 16px; padding: 24px 20px; margin-top: 16px; h2 { font-size: 22px; margin: 0 0 18px; color: #14532d; } }
 .wg-config { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; max-width: 520px; margin: 0 auto 18px; text-align: left; label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 700; color: #374151; } select { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; background: #fff; } }
+.wg-mix-note { font-size: 14px; font-weight: 700; color: #14532d; background: #fff; border: 1px dashed var(--wg-hue); border-radius: 10px; padding: 8px 12px; margin: 0 auto 14px; max-width: 520px; }
 .wg-rules { font-size: 14px; color: #4b5563; line-height: 1.8; p { margin: 4px 0; } }
 .wg-setup-actions { display: flex; justify-content: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
 

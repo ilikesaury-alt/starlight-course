@@ -202,15 +202,36 @@ const QuestionEngine = {
       const q = injected[QuestionEngine._wgIdx % injected.length];
       QuestionEngine._wgIdx = (QuestionEngine._wgIdx || 0) + 1;
       window.__WG_LAST__ = q; // 供 _askSolo 上报 en/zh
-      return {
+      const type = q.type || 'choice-en';
+      const base = { sub: '课本单词', kp: q.en };
+      // 自然拼读：音数+分段提示，输入拼写
+      if (type === 'phonics') {
+        return Object.assign(base, {
+          text: `「 ${q.zh} 」是怎么拼的？`,
+          options: null, answer: String(q.en), tip: q.tip || '', input: true,
+        });
+      }
+      // 句型填空：空格句型 + 整句中文提示，四选一
+      if (type === 'frame') {
+        return Object.assign(base, {
+          text: `${q.pattern || ''}  （${q.tip || q.zh}）`,
+          options: q.options.slice(), answer: String(q.en), tip: '', input: false,
+        });
+      }
+      // 听音辨词：自动发音 + 四选一，带 speak 触发信号
+      if (type === 'listen') {
+        return Object.assign(base, {
+          text: '🔊 听一听，选出你听到的英文',
+          options: q.options.slice(), answer: String(q.en), tip: q.tip || '',
+          input: false, speak: q.speak || q.en,
+        });
+      }
+      // 认读（默认）/ 无 type 回退旧逻辑
+      return Object.assign(base, {
         text: `「 ${q.zh} 」是哪个英文？`,
-        sub: '课本单词',
-        options: q.options.slice(),
-        answer: String(q.en),
-        tip: '',
-        kp: q.en,
+        options: q.options.slice(), answer: String(q.en), tip: q.tip || '',
         input: !!(window.__WG_INIT__ && window.__WG_INIT__.answerMode === 'spell'),
-      };
+      });
     }
     window.__WG_LAST__ = null;
     if (s === 'pinyin') return this._genPinyin(g);

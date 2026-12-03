@@ -357,6 +357,20 @@ class EduGame {
     box.appendChild(el('div', 'q-purpose', purpose || '完成题目'));
     box.appendChild(el('div', 'q-text', q.text));
     if (q.tip) box.appendChild(el('div', 'q-tip', '💡 ' + q.tip));
+    // [WG-BRIDGE] 听音题：请父页面用统一 TTS 链发音，并放一个可点的 🔊 兜底按钮
+    if (q.speak) {
+      const askSpeak = () => {
+        try {
+          if (window.__WG_INIT__ && window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'WG_SPEAK', token: window.__WG_INIT__.token, text: q.speak }, '*');
+          }
+        } catch (e) { /* 桥接失败不影响游戏 */ }
+      };
+      const speakBtn = el('button', 'q-speak-btn', '🔊 再听一遍');
+      speakBtn.onclick = askSpeak;
+      box.appendChild(speakBtn);
+      setTimeout(askSpeak, 120); // 弹题后自动读一遍
+    }
     const opts = el('div', 'q-opts');
     let answered = false;
     const finish = (ok) => {
