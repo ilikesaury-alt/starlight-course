@@ -25,9 +25,7 @@ import {
   PenLine, Blocks, ScanText, Calculator, ClipboardCheck,
   Type, ChartColumn, Shield,
 } from 'lucide-react'
-import { totalEngLessons, eng3aWordCount, eng3aUnits } from '@/data/eng3a'
-import { chineseUnits } from '@/data/chinese'
-import { bookWallStats } from '@/data/bookWall'
+import { COURSE_STATS } from '@/data/courseStats'
 import { useCourseStore } from '@/store/useCourseStore'
 import type { ModuleId } from '@/data/modules'
 import StarlightLevelSwitch from './StarlightLevelSwitch'
@@ -55,8 +53,8 @@ export default function CourseEntries() {
   const pct = (done: number, total?: number) =>
     total && total > 0 ? Math.round((done / total) * 100) : undefined
 
-  const chineseLessonTotal = chineseUnits.reduce((n, u) => n + u.lessons.length, 0)
-  const eng3aLessonTotal = eng3aUnits.reduce((n, u) => n + u.lessons.length, 0)
+  const chineseLessonTotal = COURSE_STATS.chineseLessons
+  const eng3aLessonTotal = COURSE_STATS.eng3aLessons
 
   // Starlight 是系列：两册共用一份 completedPreviews（按单元 slug 记），
   // 进度必须各算各的，否则学完第一册会把预备级的进度条顶上去。
@@ -173,7 +171,7 @@ export default function CourseEntries() {
               <div className="en3-home-body hall-card-body">
                 <div className="en3-home-title">三年级上册英语</div>
                 <div className="en3-home-sub">
-                  外研版 · {eng3aUnits.length} 单元 / {totalEngLessons} 关 · {eng3aWordCount} 词
+                  外研版 · {COURSE_STATS.eng3aUnits} 单元 / {COURSE_STATS.eng3aLessons} 关 · {COURSE_STATS.eng3aWords} 词
                 </div>
                 <div className="hall-card-foot">
                   <Due id="eng3a" />
@@ -215,7 +213,7 @@ export default function CourseEntries() {
               <div className="bw-home-body hall-card-body">
                 <div className="bw-home-title">绘本桥梁书馆</div>
                 <div className="bw-home-sub">
-                  {bookWallStats.total} 套书 · {bookWallStats.available} 套可读 · 按蓝思选
+                  {COURSE_STATS.bookWallTotal} 套书 · {COURSE_STATS.bookWallAvailable} 套可读 · 按蓝思选
                 </div>
                 <div className="hall-card-foot">
                   <Due id="flyguy" />

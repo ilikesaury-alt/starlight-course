@@ -19,7 +19,8 @@ const base =
       : '/'
 
 // https://vite.dev/config/
-export default defineConfig({
+// 函数形式：react-dev-locator 只在 dev（含 vitest）加载，生产构建不注入定位用的 babel 插件。
+export default defineConfig(({ command }) => ({
   // 只收集 src 下的单元测试,避免 vitest 误跑 Playwright 的 tests/*.spec.ts
   test: {
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
@@ -55,9 +56,8 @@ export default defineConfig({
   plugins: [
     react({
       babel: {
-        plugins: [
-          'react-dev-locator',
-        ],
+        // 开发期给元素加定位属性方便调试；生产构建不需要这段 babel 转换。
+        plugins: command === 'serve' ? ['react-dev-locator'] : [],
       },
     }),
     tsconfigPaths(),
@@ -141,4 +141,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))
