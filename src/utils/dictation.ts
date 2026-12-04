@@ -22,19 +22,16 @@ export interface DictationWord {
   from?: string
 }
 
-/** 供注入的随机源（0..1），默认 Math.random；测试传固定种子以复现。 */
-export type Rng = () => number
+import { shuffleWith, type Rng } from './shuffle'
+
+// 兼容既有导出（AlphablocksPage / ReadWordsPage 从这里 import shuffle）。
+export type { Rng } from './shuffle'
 
 const clean = (s: string) => s.replace(/[^a-zA-Z]/g, '')
 
-/** 洗牌（Fisher–Yates），不修改原数组。 */
+/** 洗牌（Fisher–Yates），不修改原数组。实现统一在 utils/shuffle.ts。 */
 export function shuffle<T>(list: readonly T[], rng: Rng = Math.random): T[] {
-  const out = list.slice()
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
+  return shuffleWith(list, rng)
 }
 
 /** 长度过滤：short = <=4 字母，long = >4 字母。 */

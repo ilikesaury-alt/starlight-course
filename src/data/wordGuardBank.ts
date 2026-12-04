@@ -3,8 +3,9 @@
 // 结果类型避开判别联合（strict:false 无法按 ok 收窄），用「可选字段 + ok 布尔」。
 
 import type { Word } from './starlight'
+import { STORAGE_KEYS } from '@/utils/storageKeys'
 
-export const WG_BANK_KEY = 'starlight-wordguard-bank'
+export const WG_BANK_KEY = STORAGE_KEYS.wordGuardBank.key
 export const WG_BANK_LIMIT = 300
 
 export interface BankWord {

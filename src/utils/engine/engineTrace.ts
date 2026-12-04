@@ -13,6 +13,7 @@
  */
 
 import { isWebGPUSupported } from './kokoro'
+import { STORAGE_KEYS } from '@/utils/storageKeys'
 
 /**
  * 会话级粘性开关：HashRouter 在 SPA 内跳转时会重写整个 hash，
@@ -75,7 +76,7 @@ export function isAudioDebug(): boolean {
     const hashQuery = window.location.hash.split('?')[1]
     const q = hashQuery ? `${window.location.search}&?${hashQuery}` : window.location.search
     if (/[?&]debug=audio(&|$)/.test(q)) return true
-    return localStorage.getItem('starlight.debug.audio') === '1'
+    return localStorage.getItem(STORAGE_KEYS.debugAudio.key) === '1'
   } catch {
     return false
   }

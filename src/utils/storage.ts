@@ -73,7 +73,7 @@ export async function hydrateFromFile(): Promise<string | null> {
       // 与「从备份恢复」共用一条链路：同样的字段校验 + 同样的迁移链
       const res = await parseBackup(raw)
       if (res.ok && res.data) {
-        applyBackup(res.data)
+        applyBackup(res.data, res.extra)
       } else {
         console.error('[storage] 数据文件无法解析，保留现有进度：', res.error)
       }

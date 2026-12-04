@@ -31,7 +31,9 @@ const EDGE_TTS_CDN = 'https://esm.sh/edge-tts-universal/browser'
 const ZH_VOICE = 'zh-CN-XiaoxiaoNeural'
 // 备选男声：zh-CN-YunxiNeural / zh-CN-YunyangNeural
 
-const STORAGE_KEY = 'starlight.edgetts.enabled'
+import { STORAGE_KEYS } from '@/utils/storageKeys'
+
+const STORAGE_KEY = STORAGE_KEYS.edgeTtsEnabled.key
 
 // 连接超时（毫秒）：超时即回落，避免在非 Edge/弱网环境挂起
 const CONNECT_TIMEOUT = 5000

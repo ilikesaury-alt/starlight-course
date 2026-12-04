@@ -30,6 +30,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import SpeakButton from './SpeakButton'
 import { phonemeSegments, spellingPyramid } from '@/data/phonics'
+import DictationFeedback from './dictation/DictationFeedback'
+import DictationPhonics from './dictation/DictationPhonics'
 import { buildChoices, type Choice } from '@/utils/dictation'
 import type { DictationWord } from '@/utils/dictation'
 import {
@@ -436,107 +438,17 @@ export default function DictationPlayer({
         </div>
       )}
 
-      {/* ---------- 反馈 ---------- */}
-      {status === 'correct' && (
-        <div className="dt-feedback ok" role="status" aria-live="polite">
-          <span className="dt-fb-icon" aria-hidden="true">🎉</span>
-          <div className="dt-fb-body">
-            <div className="dt-fb-title">太棒了，拼得完全正确！</div>
-            <div className="dt-fb-text">一个字母都没错，准备下一个词啦。</div>
-          </div>
-        </div>
-      )}
-      {status === 'wrong' && (
-        <div className="dt-feedback warn" role="status" aria-live="polite">
-          <span className="dt-fb-icon" aria-hidden="true">🤔</span>
-          <div className="dt-fb-body">
-            <div className="dt-fb-title">差一点点，再试一次！</div>
-            {/* ⚠️ 三选一没有输入框、没有格子可清 —— 这里必须换一套文案，
-                否则「看看哪个格子是红的」「清空重写」在 choice 下是误导
-                （点「清空重写」只是把状态复位，没有任何东西被清）。 */}
-            {mode === 'spell' ? (
-              <>
-                <div className="dt-fb-text">
-                  看看下面哪个格子是红的，把它改过来。也可以点 🔊 再听一遍。
-                </div>
-                <button type="button" className="dt-retry" onClick={retry}>
-                  ✏️ 清空重写
-                </button>
-              </>
-            ) : (
-              <>
-                <div className="dt-fb-text">
-                  再听一遍，然后重新选一个。也可以点 🔊 再听一遍。
-                </div>
-                <button type="button" className="dt-retry" onClick={retry}>
-                  🔁 重新选
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-      {status === 'revealed' && (
-        <div className="dt-feedback bad" role="status" aria-live="polite">
-          <span className="dt-fb-icon" aria-hidden="true">💡</span>
-          <div className="dt-fb-body">
-            <div className="dt-fb-title">
-              正确答案是：<b className="dt-answer">{answer}</b>
-            </div>
-            <div className="dt-reveal-hint">
-              跟着下面的拼读卡读两遍，下次就能自己写出来。
-            </div>
-            <button type="button" className="dt-retry" onClick={onAdvance}>
-              下一个 →
-            </button>
-          </div>
-        </div>
-      )}
+      {/* ---------- 反馈（抽到 DictationFeedback，DOM/文案逐字不变） ---------- */}
+      <DictationFeedback status={status} mode={mode} answer={answer} retry={retry} onAdvance={onAdvance} />
 
-      {/* ---------- 自然拼读桥接：音素格子 + 金字塔 ---------- */}
+      {/* ---------- 自然拼读桥接（抽到 DictationPhonics，DOM/文案逐字不变） ---------- */}
       {(showBoxes || status === 'wrong' || status === 'revealed') && (
-        <section className="dt-phonics">
-          <div className="dt-phonics-title">🔤 把声音拆成字母（自然拼读）</div>
-          <p className="dt-phonics-legend">
-            和《字母积木》一样：<b>字母小队</b>合成一个音，<b>手拉手</b>各发各的音，
-            <b>魔法E</b>自己不出声、但让前面的元音发长音。
-          </p>
-          <div className="dt-boxes" aria-label="音素格子">
-            {boxes.map((b, i) => (
-              <span className={`dt-box dt-box--${b.kind}`} key={i}>
-                <span className="dt-box-num" aria-hidden="true">{i + 1}</span>
-                <span className="dt-box-text">{b.text}</span>
-                {/* 魔法E / 不发音字母：点一下读的是"字母名"，对孩子没用 —— 不给喇叭 */}
-                {b.kind !== 'magic-e' && b.kind !== 'silent' && (
-                  <SpeakButton text={b.text} label={b.text} />
-                )}
-                <span className="dt-box-tag" aria-hidden="true">
-                  {b.kind === 'letter' ? '' : b.label}
-                </span>
-              </span>
-            ))}
-          </div>
-          <div className="dt-phonics-title">🪜 一个字母一个字母拼</div>
-          <div className="dt-pyramid">
-            {pyramid.map((step, i) => (
-              <div
-                key={i}
-                className={`dt-pyramid-step${i <= pyramidStep ? ' is-on' : ''}`}
-              >
-                {step}
-              </div>
-            ))}
-          </div>
-          {pyramidStep < pyramid.length - 1 && (
-            <button
-              type="button"
-              className="dt-pyramid-next"
-              onClick={() => setPyramidStep((n) => Math.min(n + 1, pyramid.length - 1))}
-            >
-              多给一个字母 ▸
-            </button>
-          )}
-        </section>
+        <DictationPhonics
+          boxes={boxes}
+          pyramid={pyramid}
+          pyramidStep={pyramidStep}
+          setPyramidStep={setPyramidStep}
+        />
       )}
 
       {/* 首次错后主动给"看音素格子"的入口，避免一上来就泄底 */}

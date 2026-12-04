@@ -52,7 +52,9 @@ export const VOICES: Record<'en' | 'zh', { id: string; lang: string }> = {
   zh: { id: 'zh-CN-XiaoxiaoNeural', lang: 'zh-CN' },
 }
 
-const STORAGE_KEY = 'starlight.edgeneural.enabled'
+import { STORAGE_KEYS } from '@/utils/storageKeys'
+
+const STORAGE_KEY = STORAGE_KEYS.edgeNeuralEnabled.key
 
 /** 连接 + 合成总超时（毫秒）。实测 2s 内完成，超时即回落，绝不挂起按钮动画。 */
 const SYNTH_TIMEOUT = 12000

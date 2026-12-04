@@ -22,7 +22,7 @@ import { flyGuyStories } from './flyguy'
 import type { Story } from './story-types'
 import type { Word } from './starlight'
 import type { ReadingPassage, ReadingSentence } from './reading/index'
-import type { ReadingModule, ReadingSource, ReadingLesson } from './readingSeries'
+import { createCachedPassageOf, firstUniqueWords, type ReadingModule, type ReadingSource, type ReadingLesson } from './readingSeries'
 import { FG_THEME } from './story-themes'
 
 /** 无绘本原文的书：例句课最多几句。与 RG（10 句）同口径，避免整篇朗读超时。 */
@@ -142,36 +142,18 @@ const fgModules: ReadingModule[] = flyGuyStories.map((story, i) => {
  * 全部课各调一次），若这里每次现算新对象，孩子点「慢速 / 记忆 / 中文」
  * 或 SRS 一更新，整篇朗读就断了。故按 key 缓存一次。
  */
-const PASSAGE_CACHE = new Map<string, ReadingPassage | undefined>()
-
-export function fgPassageOf(bookId: number, lessonId: number): ReadingPassage | undefined {
-  const key = `${bookId}-${lessonId}`
-  if (PASSAGE_CACHE.has(key)) return PASSAGE_CACHE.get(key)
-  const story = flyGuyStories[bookId - 1]
-  let passage: ReadingPassage | undefined
-  if (!story) {
-    passage = undefined
-  } else if (story.bookText && story.bookText.length > 0) {
-    passage = fgChapterPassage(story, lessonId - 1)
-  } else {
-    passage = lessonId === 1 ? fgSentencePassage(story) : undefined
-  }
-  PASSAGE_CACHE.set(key, passage)
-  return passage
-}
+export const fgPassageOf = createCachedPassageOf(
+  (bookId: number, lessonId: number) => `${bookId}-${lessonId}`,
+  (bookId, lessonId) => {
+    const story = flyGuyStories[bookId - 1]
+    if (!story) return undefined
+    if (story.bookText && story.bookText.length > 0) return fgChapterPassage(story, lessonId - 1)
+    return lessonId === 1 ? fgSentencePassage(story) : undefined
+  },
+)
 
 /** 首屏宝藏词示例：第一本里真实可点、有中文的前 5 个单词。 */
-export const fgHeroWords: string[] = (() => {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const w of fgReadingVocab(flyGuyStories[0])) {
-    if (seen.has(w.en)) continue
-    seen.add(w.en)
-    out.push(w.en)
-    if (out.length === 5) return out
-  }
-  return out
-})()
+export const fgHeroWords: string[] = firstUniqueWords(fgReadingVocab(flyGuyStories[0]))
 
 /** 喂给 ReadingBook 的完整数据源（自定义书：没有 level、没有系列切换条）。 */
 export const FG_READING_SOURCE: ReadingSource = {

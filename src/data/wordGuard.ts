@@ -9,6 +9,7 @@ import { phonemeSegments, phonicsHint } from './phonics'
 import { STARLIGHT_FRAMES, framesOfLesson, type SentenceFrame } from './sentenceFrame'
 import type { GradeId } from './grades'
 import { gradeAtLeast } from './grades'
+import { shuffleWith } from '@/utils/shuffle'
 
 export type WordSource = 'starlight' | 'eng3a' | 'learned'
 
@@ -100,13 +101,7 @@ function hashSeed(seed: number): () => number {
 }
 
 function shuffle<T>(list: T[], seed: number): T[] {
-  const rnd = hashSeed(seed)
-  const out = list.slice()
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1))
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
+  return shuffleWith(list, hashSeed(seed))
 }
 
 /** 从已学课取词（lessonCompleted: slug -> 课号数组）；不足则降级到前两个单元 */

@@ -14,7 +14,7 @@ import { WINNIE_PAGES, WINNIE_VOCAB } from './winnie'
 import { lookupZh } from '@/utils/bookDict'
 import { WINNIE_THEME } from './story-themes'
 import type { ReadingPassage } from './reading/index'
-import type { ReadingModule, ReadingSource, ReadingLesson } from './readingSeries'
+import { createCachedPassageOf, firstUniqueWords, type ReadingModule, type ReadingSource, type ReadingLesson } from './readingSeries'
 
 /** 一页 → 一个阅读页。 */
 export function winniePassage(page: number): ReadingPassage | undefined {
@@ -54,18 +54,13 @@ const winnieModule: ReadingModule = {
  * (书号, 页码) → 阅读页。只有 1 个单元，unitId 恒为 1。
  * 按页码缓存，返回稳定引用（见文件头）。
  */
-const PASSAGE_CACHE = new Map<number, ReadingPassage | undefined>()
-
-export function winniePassageOf(_unitId: number, page: number): ReadingPassage | undefined {
-  const key = page
-  if (PASSAGE_CACHE.has(key)) return PASSAGE_CACHE.get(key)
-  const passage = winniePassage(page)
-  PASSAGE_CACHE.set(key, passage)
-  return passage
-}
+export const winniePassageOf = createCachedPassageOf(
+  (_unitId: number, page: number) => page,
+  (_unitId, page) => winniePassage(page),
+)
 
 /** 首屏宝藏词示例：全书真实词表的前 5 个。 */
-export const winnieHeroWords: string[] = WINNIE_VOCAB.slice(0, 5).map((w) => w.en)
+export const winnieHeroWords: string[] = firstUniqueWords(WINNIE_VOCAB)
 
 /** 静态规模数字（书馆/进度页可显示） */
 export const winnieStats = {

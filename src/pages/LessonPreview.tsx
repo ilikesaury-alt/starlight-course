@@ -21,13 +21,11 @@ import SafeBoundary from '@/components/SafeBoundary'
 import QuizEngine, { type QuizItem } from '@/components/QuizEngine'
 import ReadingZone from '@/components/ReadingZone'
 import TappableWords from '@/components/TappableWords'
-import Breadcrumb from '@/components/Breadcrumb'
 import ExtensionWordEntry from '@/components/ExtensionWordEntry'
 import SentenceReader from '@/components/SentenceReader'
 import SentenceFrameCard from '@/components/SentenceFrameCard'
 import PlayTools from '@/components/PlayTools'
 import ZoneCard from '@/components/ZoneCard'
-import UnitGlyph from '@/components/UnitGlyph'
 import { useMemoryState } from '@/utils/memoryState'
 import { EXT_LIMIT, type ExtWord } from '@/data/extensionTopics'
 import { STARLIGHT_THEME, type Sentence, type Word } from '@/data/starlight'
@@ -48,6 +46,8 @@ import { speakText } from '@/utils/speak'
 import { moduleThemeVars } from '@/utils/theme'
 import { buildClozeQuiz, buildListeningQuiz, buildWordQuiz } from '@/utils/bookQuiz'
 import { boxLevel } from '@/utils/boxLevel'
+import LessonHeader from '@/components/lesson/LessonHeader'
+import LessonTabBar from '@/components/lesson/LessonTabBar'
 
 // 四个学习步骤：「跟读」Tab 仍隐藏（SHOW_SPEAK_TAB=false），入口收起但代码保留。
 // 顺序即 Tab 栏顺序：单词卡 → 句型 → 阅读 → 闯关。
@@ -233,83 +233,21 @@ export default function LessonPreview() {
 
   return (
     <div className="page lesson-preview starlight-sheet" style={mcStyle}>
-      {/* 头部从 4 层压到 2 层（面包屑 + 标题），删掉与面包屑信息重复的
-          「📖 Starlight 课前预习」mode-badge：430px 视口下首屏该看到学习内容，
-          不是四层导航 chrome。面包屑本身也缩短为「‹ 模块 · Lesson N」。 */}
-      <Breadcrumb
-        items={[
-          { label: '🏠', to: '/' },
-          { label: mod.title, to: `/preview/${unitId}` },
-          { label: `Lesson ${lesson.id}` },
-        ]}
+      {/* 头部（面包屑 + 标题）—— 抽到 LessonHeader，DOM 与文案逐字不变 */}
+      <LessonHeader
+        mcStyle={mcStyle}
+        mod={mod}
+        unitId={unitId}
+        lesson={lesson}
+        lessons={lessons}
+        wordsCount={words.length}
+        sentencesCount={sentences.length}
+        nextLesson={nextLesson}
       />
-      <div className="page-head" style={mcStyle}>
-        <span className="page-emoji">
-          <UnitGlyph
-            unitId={mod.id}
-            level={mod.level}
-            fallback={mod.emoji}
-            color={mod.color}
-            soft={mod.colorSoft}
-            size={30}
-          />
-        </span>
-        <div className="sl-title-row">
-          <div>
-            <h1 className="page-title">{lesson.title}{lesson.titleZh ? ` · ${lesson.titleZh}` : ''}</h1>
-            <p className="sl-sub">
-              Lesson {lesson.id} / {lessons.length} · {words.length} 词 · {sentences.length} 句 · 课本第 {lesson.id} 页
-            </p>
-          </div>
-          {nextLesson && (
-            <Link className="sl-action" to={`/preview/${unitId}/${nextLesson.id}`}>
-              下一课 · {nextLesson.title} →
-            </Link>
-          )}
-        </div>
-      </div>
 
       <SafeBoundary label="课前预习">
         <div className={'lesson-shell' + (memOn ? ' sr-mem' : '')}>
-        <div className="tab-bar" style={mcStyle}>
-          <button
-            type="button"
-            className={'tab-btn' + (tab === 'vocab' ? ' active' : '')}
-            onClick={() => setTab('vocab')}
-          >
-            🎴 单词卡
-          </button>
-          {SHOW_SPEAK_TAB && (
-            <button
-              type="button"
-              className={'tab-btn' + (tab === 'speak' ? ' active' : '')}
-              onClick={() => setTab('speak')}
-            >
-              🗣️ 跟读
-            </button>
-          )}
-          <button
-            type="button"
-            className={'tab-btn' + (tab === 'frame' ? ' active' : '')}
-            onClick={() => setTab('frame')}
-          >
-            🧩 句型
-          </button>
-          <button
-            type="button"
-            className={'tab-btn' + (tab === 'read' ? ' active' : '')}
-            onClick={() => setTab('read')}
-          >
-            📚 阅读
-          </button>
-          <button
-            type="button"
-            className={'tab-btn' + (tab === 'quiz' ? ' active' : '')}
-            onClick={() => setTab('quiz')}
-          >
-            🎯 闯关
-          </button>
-        </div>
+        <LessonTabBar mcStyle={mcStyle} tab={tab} setTab={setTab} showSpeakTab={SHOW_SPEAK_TAB} />
 
         {tab === 'vocab' && (
           <div className="sl-vocab-grid">

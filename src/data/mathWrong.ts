@@ -8,7 +8,9 @@
 // 旧版本（计算专项）写过 cause 为具体错因的记录；这里统一按字符串存，
 // 读的时候不挑类型，兼容旧数据（不会读崩）。
 
-export const MATH_WRONG_KEY = 'starlight-math-wrong'
+import { STORAGE_KEYS } from '@/utils/storageKeys'
+
+export const MATH_WRONG_KEY = STORAGE_KEYS.mathWrong.key
 
 export interface MathWrongItem {
   id: string

@@ -23,6 +23,17 @@ import type { SentenceFrame } from '../data/sentenceFrame'
 import { frameCardKey } from '../data/sentenceFrame'
 import { migrateFromLeitner } from '../data/fsrsScheduler'
 import { EXT_LIMIT, type ExtWord } from '../data/extensionTopics'
+import { clearMathWrong } from '../data/mathWrong'
+import { clearCustomBank } from '../data/wordGuardBank'
+import { clearWgStats } from '../data/wordGuardStats'
+
+import { createProfileSlice } from './slices/profileSlice'
+import { createActivitySlice } from './slices/activitySlice'
+import { createProgressSlice } from './slices/progressSlice'
+import { createSubjectSlice } from './slices/subjectSlice'
+import { createWrongWordsSlice } from './slices/wrongWordsSlice'
+import { createSrsSlice } from './slices/srsSlice'
+import { createExtensionsSlice } from './slices/extensionsSlice'
 
 // Starlight 预备级:单元 slug -> 全部课 id。仅用于迁移旧数据(那时只有预备级的完成记录)。
 //
@@ -99,7 +110,7 @@ export function normalizeProfile(raw: unknown): Profile {
 /** 可选头像：够挑、不至于挑花眼 */
 export const PROFILE_AVATARS = ['🐣', '🐱', '🐶', '🐼', '🦊', '🐰', '🐨', '🦁', '🐯', '🐸', '🦄', '🚀']
 
-interface CourseStore {
+export interface CourseStore {
   // 状态
   /** 孩子档案。永不为空 —— 未设置昵称时 name 为空串（见 defaultProfile） */
   profile: Profile
@@ -235,191 +246,21 @@ interface CourseStore {
 export const useCourseStore = create<CourseStore>()(
   persist(
     (set, get) => ({
-      profile: defaultProfile(),
-      activityLog: {},
-      wrongWords: [],
-      totalStars: 0,
-      completedPreviews: [],
-      completedQuizzes: [],
-      lessonCompleted: {},
-      completedStories: [],
-      srsCards: {},
-      starlightExtensions: {},
-      extensionRound: {},
-      reciteCheckins: {},
-      chineseQuiz: {},
-      eng3aRecite: {},
-      eng3aQuiz: {},
-      completedChinese: [],
-      completedEng3a: [],
-      // 0 = 从未做过（dayStamp 从 1970 起算，永远不会是 0）
-      lessonDoneOn: 0,
-      readingDoneOn: 0,
+      ...createProfileSlice(set, get, undefined),
+      ...createActivitySlice(set, get, undefined),
+      ...createProgressSlice(set, get, undefined),
+      ...createSubjectSlice(set, get, undefined),
+      ...createWrongWordsSlice(set, get, undefined),
+      ...createSrsSlice(set, get, undefined),
+      ...createExtensionsSlice(set, get, undefined),
 
-      addWrongWord: (w) =>
-        set((s) =>
-          s.wrongWords.some((x) => x.en === w.en && x.module === w.module)
-            ? s
-            : { wrongWords: [...s.wrongWords, w] }
-        ),
-
-      removeWrongWord: (en, module) =>
+      resetAll: () => {
+        // 独立的用户数据（不进 store）也要一起清，否则「重置全部数据」名不副实。
+        // 不动 homeLevel / viewMode / 引擎开关 —— 它们是设备偏好，不是学习进度。
+        clearMathWrong()
+        clearCustomBank()
+        clearWgStats()
         set((s) => ({
-          wrongWords: s.wrongWords.filter(
-            (w) => !(w.en === en && (module === undefined || w.module === module))
-          ),
-        })),
-
-      clearWrongWords: () => set({ wrongWords: [] }),
-
-      addStars: (n) =>
-        set((s) => ({
-          totalStars: s.totalStars + n,
-          activityLog: addStarsToActivity(s.activityLog, n),
-        })),
-
-      recordActivity: (kind, key) =>
-        set((s) => ({ activityLog: touchActivity(s.activityLog, kind, key) })),
-
-      markPreviewDone: (slug, lessonIds) =>
-        set((s) => {
-          // 手动标记单元完成时,同步把该单元全部课时标为课级完成,两种粒度保持一致
-          const lessons = lessonIds ?? lessonsOf(slug).map((l) => l.id)
-          const completedPreviews = s.completedPreviews.includes(slug)
-            ? s.completedPreviews
-            : [...s.completedPreviews, slug]
-          if (lessons.length === 0) return { completedPreviews }
-          const prev = s.lessonCompleted[slug] ?? []
-          const merged = [...prev]
-          let changed = false
-          for (const id of lessons) {
-            if (!merged.includes(id)) {
-              merged.push(id)
-              changed = true
-            }
-          }
-          // 手动「标记单元完成」同样算今天学了一节
-          const lessonDoneOn = dayStamp()
-          const activityLog = touchActivity(s.activityLog, 'lesson', `starlight:${slug}`)
-          return changed
-            ? { completedPreviews, lessonCompleted: { ...s.lessonCompleted, [slug]: merged }, lessonDoneOn, activityLog }
-            : { completedPreviews, lessonDoneOn, activityLog }
-        }),
-
-      markLessonDone: (unitId, lessonId, totalLessons) =>
-        set((s) => {
-          // 今日戳无论这节课是否已学过都要刷（重做旧课也算「今天学了一节」）
-          const today = dayStamp()
-          const prev = s.lessonCompleted[unitId] ?? []
-          const activityLog = touchActivity(s.activityLog, 'lesson', `starlight:${unitId}-${lessonId}`, today)
-          if (prev.includes(lessonId)) return { lessonDoneOn: today, activityLog }
-          const next = { ...s.lessonCompleted, [unitId]: [...prev, lessonId] }
-          // 全部课时完成后自动同步单元级完成标记(保持 completedPreviews 语义不变)
-          const total = totalLessons ?? lessonsOf(unitId).length
-          const allDone = total > 0 && next[unitId].length >= total
-          const completedPreviews =
-            allDone && !s.completedPreviews.includes(unitId)
-              ? [...s.completedPreviews, unitId]
-              : s.completedPreviews
-          return { lessonCompleted: next, completedPreviews, lessonDoneOn: today, activityLog }
-        }),
-
-      markQuizDone: (slug) =>
-        set((s) =>
-          s.completedQuizzes.includes(slug)
-            ? s
-            : { completedQuizzes: [...s.completedQuizzes, slug] }
-        ),
-
-      markStoryDone: (slug) =>
-        set((s) =>
-          s.completedStories.includes(slug)
-            ? s
-            : { completedStories: [...s.completedStories, slug] }
-        ),
-
-      markRecite: (slug) =>
-        set((s) => {
-          const today = dayStamp()
-          const prev = s.reciteCheckins[slug] ?? []
-          if (prev.includes(today)) return s
-          return { reciteCheckins: { ...s.reciteCheckins, [slug]: [...prev, today] } }
-        }),
-
-      markChineseQuiz: (slug, score, total) =>
-        set((s) => ({
-          chineseQuiz: {
-            ...s.chineseQuiz,
-            [slug]: { score, total, date: dayStamp() },
-          },
-        })),
-
-      markEng3aRecite: (slug) =>
-        set((s) => {
-          const today = dayStamp()
-          const prev = s.eng3aRecite[slug] ?? []
-          if (prev.includes(today)) return s
-          return { eng3aRecite: { ...s.eng3aRecite, [slug]: [...prev, today] } }
-        }),
-
-      markEng3aQuiz: (slug, score, total) =>
-        set((s) => ({
-          eng3aQuiz: {
-            ...s.eng3aQuiz,
-            [slug]: { score, total, date: dayStamp() },
-          },
-        })),
-
-      // ⚠️ 下面两个「标记完成」除了加进累积集合，还要刷今日戳。
-      // 注意**不能**保留「已包含就 return s」的短路 —— 今天重做一节昨天学过的课，
-      // 累积集合确实没变，但「今天完成了一节课」这个事实变了。
-      markChineseDone: (slug) =>
-        set((s) => ({
-          completedChinese: s.completedChinese.includes(slug)
-            ? s.completedChinese
-            : [...s.completedChinese, slug],
-          lessonDoneOn: dayStamp(),
-          activityLog: touchActivity(s.activityLog, 'lesson', `chinese:${slug}`),
-        })),
-
-      markEng3aDone: (slug) =>
-        set((s) => ({
-          completedEng3a: s.completedEng3a.includes(slug)
-            ? s.completedEng3a
-            : [...s.completedEng3a, slug],
-          lessonDoneOn: dayStamp(),
-          activityLog: touchActivity(s.activityLog, 'lesson', `eng3a:${slug}`),
-        })),
-
-      // 每日节律：只记「今天做过」，故直接刷成今天的戳（见字段注释）
-      markLessonToday: () =>
-        set((s) => ({
-          lessonDoneOn: dayStamp(),
-          activityLog: touchActivity(s.activityLog, 'lesson', `lesson:${dayStamp()}`),
-        })),
-      markReadingToday: () =>
-        set((s) => ({
-          readingDoneOn: dayStamp(),
-          activityLog: touchActivity(s.activityLog, 'reading', `reading:${dayStamp()}`),
-        })),
-
-      updateProfile: (patch) =>
-        set((s) => ({
-          // id / createdAt 不允许被外部改动（不在 patch 的类型里），
-          // name 去首尾空白并截断 —— 昵称不该是一串空格或 200 字
-          profile: {
-            ...s.profile,
-            ...patch,
-            name: patch.name !== undefined ? patch.name.trim().slice(0, 12) : s.profile.name,
-            avatar: patch.avatar !== undefined ? patch.avatar : s.profile.avatar,
-            grade: patch.grade !== undefined ? normalizeGrade(patch.grade) : s.profile.grade,
-          },
-        })),
-
-      resetAll: () =>
-        set((s) => ({
-          // ⚠️ 不动 profile：重置的是「学习进度」，不是「这是谁」。
-          // 把孩子的昵称一起抹掉会让重置后的界面退回未初始化状态，是更糟的体验。
           profile: s.profile,
           activityLog: {},
           wrongWords: [],
@@ -437,206 +278,9 @@ export const useCourseStore = create<CourseStore>()(
           eng3aQuiz: {},
           completedChinese: [],
           completedEng3a: [],
-          // 每日节律一起清：重置后不该还留着「今天已完成」的戳
           lessonDoneOn: 0,
           readingDoneOn: 0,
-        })),
-
-      // ============ SRS ============
-      seedCard: (en, module) =>
-        set((s) => {
-          const existing = s.srsCards[en]
-          if (existing) {
-            if (existing.modules.includes(module)) return s
-            return {
-              srsCards: {
-                ...s.srsCards,
-                [en]: { ...existing, modules: [...existing.modules, module] },
-              },
-            }
-          }
-          return {
-            srsCards: { ...s.srsCards, [en]: createNewCard(en, module) },
-          }
-        }),
-
-      seedCards: (ens, module) =>
-        set((s) => {
-          const today = dayStamp()
-          let changed = false
-          const next = { ...s.srsCards }
-          for (const en of ens) {
-            const existing = next[en]
-            if (existing) {
-              if (!existing.modules.includes(module)) {
-                next[en] = { ...existing, modules: [...existing.modules, module] }
-                changed = true
-              }
-            } else {
-              next[en] = createNewCard(en, module, today)
-              changed = true
-            }
-          }
-          return changed ? { srsCards: next } : s
-        }),
-
-      seedSentenceFrames: (frames, module) =>
-        set((s) => {
-          let changed = false
-          const next = { ...s.srsCards }
-          for (const f of frames) {
-            const en = frameCardKey(f)
-            const existing = next[en]
-            if (existing) {
-              if (!existing.modules.includes(module)) {
-                next[en] = { ...existing, modules: [...existing.modules, module] }
-                changed = true
-              }
-            } else {
-              next[en] = { ...createNewCard(en, module), kind: 'sentence', frame: f }
-              changed = true
-            }
-          }
-          return changed ? { srsCards: next } : s
-        }),
-
-      addExtensionWord: (lessonKey, w) => {
-        const en = (w.en ?? '').trim()
-        if (!en) return false
-        let ok = false
-        set((s) => {
-          const list = s.starlightExtensions[lessonKey] ?? []
-          // 每课上限:满了就不再接受手动录入(UI 同步禁用「➕ 加词」)
-          if (list.length >= EXT_LIMIT) return s
-          const dup = list.some((x) => x.en.toLowerCase() === en.toLowerCase())
-          if (dup) return s
-          const word: ExtWord = { en, zh: w.zh ?? '', emoji: w.emoji || '📝', ipa: w.ipa }
-          ok = true
-          // 播种:已有卡(如教材词同形)只归模块,不覆盖来源;无卡则按 extension 来源建卡
-          const existing = s.srsCards[en]
-          const srsCards = existing
-            ? { ...s.srsCards }
-            : {
-                ...s.srsCards,
-                [en]: createNewCard(en, moduleOfLessonKey(lessonKey), dayStamp(), 'extension'),
-              }
-          return {
-            starlightExtensions: { ...s.starlightExtensions, [lessonKey]: [...list, word] },
-            srsCards,
-          }
-        })
-        return ok
-      },
-
-      removeExtensionWord: (lessonKey, en) =>
-        set((s) => {
-          const list = s.starlightExtensions[lessonKey]
-          if (!list) return s
-          const nextList = list.filter((x) => x.en !== en)
-          const starlightExtensions = { ...s.starlightExtensions }
-          if (nextList.length === 0) delete starlightExtensions[lessonKey]
-          else starlightExtensions[lessonKey] = nextList
-          // 只清 extension 来源的卡:若该词已是教材课内词,卡片需保留
-          const card = s.srsCards[en]
-          const srsCards = card && card.source === 'extension'
-            ? Object.fromEntries(Object.entries(s.srsCards).filter(([k]) => k !== en))
-            : s.srsCards
-          return { starlightExtensions, srsCards }
-        }),
-
-      fillExtensionWords: (lessonKey, candidates, round) => {
-        let added = 0
-        set((s) => {
-          const list = s.starlightExtensions[lessonKey] ?? []
-          const kept = list.filter((x) => !x.auto) // 手动录入的词永远保留
-          const dropped = list.filter((x) => x.auto) // 上一批自动词整体换掉
-          let srsCards = s.srsCards
-          // copy-on-write:只有真的动卡片时才复制,避免每次填充都克隆整个复习池
-          const touch = () => {
-            if (srsCards === s.srsCards) srsCards = { ...s.srsCards }
-            return srsCards
-          }
-          // 被换掉的自动词:仅当卡片来源是 extension 时移出复习池(教材同形词必须留下)
-          for (const d of dropped) {
-            const card = srsCards[d.en]
-            if (card && card.source === 'extension') delete touch()[d.en]
-          }
-          const have = new Set(kept.map((x) => x.en.toLowerCase()))
-          const picked: ExtWord[] = []
-          for (const c of candidates) {
-            if (kept.length + picked.length >= EXT_LIMIT) break // 每课硬上限
-            const en = (c.en ?? '').trim()
-            if (!en) continue
-            const base = en.toLowerCase()
-            if (have.has(base)) continue // 课内同形/已录词不重复占用名额
-            have.add(base)
-            picked.push({
-              ...c,
-              en,
-              zh: c.zh ?? '',
-              emoji: c.emoji || '📝',
-              ipa: c.ipa,
-              auto: true,
-            })
-            // 播种:已有卡只保留,无卡按 extension 来源建卡(与 addExtensionWord 同口径)
-            if (!srsCards[en]) {
-              touch()[en] = createNewCard(en, moduleOfLessonKey(lessonKey), dayStamp(), 'extension')
-            }
-          }
-          added = picked.length
-          const nextList = [...kept, ...picked]
-          const starlightExtensions = { ...s.starlightExtensions }
-          if (nextList.length === 0) delete starlightExtensions[lessonKey]
-          else starlightExtensions[lessonKey] = nextList
-          // 轮次始终记录:即使候选为空也标记「已尝试过」,避免空列表时反复自动填充
-          return {
-            starlightExtensions,
-            srsCards,
-            extensionRound: { ...s.extensionRound, [lessonKey]: round },
-          }
-        })
-        return added
-      },
-
-      recordReview: (en, correct, module) =>
-        set((s) => {
-          const today = dayStamp()
-          const existing = s.srsCards[en] ?? createNewCard(en, module ?? 'starlight', today)
-          const next = scheduleNext(existing, correct, today)
-          const modules = [...(existing.modules ?? [])]
-          if (module && !modules.includes(module)) modules.push(module)
-          const updatedCard: SrsCard = { ...existing, ...next, en, modules }
-          return {
-            srsCards: { ...s.srsCards, [en]: updatedCard },
-            activityLog: touchActivity(s.activityLog, 'review', undefined, today),
-          }
-        }),
-
-      getDueCards: (limit, module) => {
-        const today = dayStamp()
-        let all = Object.values(get().srsCards).filter((c) => isDue(c, today))
-        if (module) all = all.filter((c) => c.modules.includes(module))
-        const sorted = sortDueCards(all, today)
-        return typeof limit === 'number' ? sorted.slice(0, limit) : sorted
-      },
-
-      getTodayDueCount: (module) => {
-        const today = dayStamp()
-        let all = Object.values(get().srsCards)
-        if (module) all = all.filter((c) => c.modules.includes(module))
-        return all.filter((c) => isDue(c, today)).length
-      },
-
-      getTomorrowDueCount: () => {
-        const tomorrow = dayStamp() + 1
-        // 走 dueOf 而非直接读 nextReview：否则这里会与 isDue / sortDueCards
-        // 形成第三套独立判据，卡片一旦不同步就出现「明天到期数」与实际队列对不上
-        return Object.values(get().srsCards).filter((c) => dueOf(c) === tomorrow).length
-      },
-
-      getWrongWords: (module) => {
-        const all = get().wrongWords
-        return module ? all.filter((w) => w.module === module) : all
+        }))
       },
     }),
     {
@@ -716,13 +360,22 @@ export const useCourseStore = create<CourseStore>()(
         const wrongWords: WrongWord[] = (s.wrongWords ?? []).map((w) =>
           'module' in w ? (w as WrongWord) : { ...(w as WrongWord), module: 'starlight' as ModuleId }
         )
-        // 语义拆分:旧 completedPreviews 混入了故事 slug,按"是否 Starlight 单元 slug"
-        // 二分回 单元预习 / 故事通关,历史数据不丢失。
+        // 语义拆分:仅对**旧数据**（没有 completedStories 字段）才从 completedPreviews
+        // 二分回 单元预习 / 故事通关，历史数据不丢失。
+        //
+        // ⚠️ 幂等修复：此前无论有无该字段都重算，导致：
+        //   ① parseBackup 对同版本备份也跑 migrate → 故事通关被清空、第一册单元被误挪进 stories；
+        //   ② 连续恢复两次结果不同。现在字段已存在就原样保留，二者都不再发生。
         const starlightUnitIds =
           MODULE_LIST.find((m) => m.id === 'starlight')?.items.map((it) => it.id) ?? []
         const rawPreviews: string[] = Array.isArray(s.completedPreviews) ? s.completedPreviews : []
-        const completedPreviews = rawPreviews.filter((slug) => starlightUnitIds.includes(slug))
-        const completedStories = rawPreviews.filter((slug) => !starlightUnitIds.includes(slug))
+        const hasStoriesField = Array.isArray((s as { completedStories?: unknown }).completedStories)
+        const completedPreviews = hasStoriesField
+          ? rawPreviews
+          : rawPreviews.filter((slug) => starlightUnitIds.includes(slug))
+        const completedStories = hasStoriesField
+          ? (s as { completedStories: string[] }).completedStories
+          : rawPreviews.filter((slug) => !starlightUnitIds.includes(slug))
         // v5:旧数据只有单元级完成,补全课级记录(单元完成 ⇒ 该单元全部课时完成)
         const rawLessonCompleted = (s.lessonCompleted ?? {}) as Record<string, number[]>
         const lessonCompleted: Record<string, number[]> = { ...rawLessonCompleted }

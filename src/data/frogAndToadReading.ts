@@ -8,7 +8,7 @@
 
 import { FROG_BOOKS, FROG_VOCAB, frogStats } from './frogAndToad'
 import type { ReadingPassage } from './reading/index'
-import type { ReadingModule, ReadingSource, ReadingLesson } from './readingSeries'
+import { createCachedPassageOf, firstUniqueWords, type ReadingModule, type ReadingSource, type ReadingLesson } from './readingSeries'
 import { FROG_THEME } from './story-themes'
 
 /** 一个故事 → 一个阅读页。 */
@@ -46,20 +46,17 @@ const frogModules: ReadingModule[] = FROG_BOOKS.map((book) => ({
  * (书号, 课序号) → 阅读页。按 key 缓存，返回稳定引用（见文件头）。
  * lessonId 是故事在该书里的序号（1 起），与 frogModules 的 lessons 对齐。
  */
-const PASSAGE_CACHE = new Map<string, ReadingPassage | undefined>()
-
-export function frogPassageOf(bookId: number, lessonId: number): ReadingPassage | undefined {
-  const key = `${bookId}-${lessonId}`
-  if (PASSAGE_CACHE.has(key)) return PASSAGE_CACHE.get(key)
-  const book = FROG_BOOKS.find((b) => b.id === bookId)
-  const story = book?.stories[lessonId - 1]
-  const passage = story ? frogPassage(bookId, story.id) : undefined
-  PASSAGE_CACHE.set(key, passage)
-  return passage
-}
+export const frogPassageOf = createCachedPassageOf(
+  (bookId: number, lessonId: number) => `${bookId}-${lessonId}`,
+  (bookId, lessonId) => {
+    const book = FROG_BOOKS.find((b) => b.id === bookId)
+    const story = book?.stories[lessonId - 1]
+    return story ? frogPassage(bookId, story.id) : undefined
+  },
+)
 
 /** 首屏宝藏词示例：第一本书里真实词表的前 5 个 */
-export const frogHeroWords: string[] = FROG_VOCAB.slice(0, 5).map((w) => w.en)
+export const frogHeroWords: string[] = firstUniqueWords(FROG_VOCAB)
 
 /** 静态规模数字（供书馆/进度页/测试） */
 export const frogReadingStats = frogStats

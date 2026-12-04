@@ -61,6 +61,7 @@ import { playUrl } from './playUrl'
 import { PlayOutcome } from './types'
 import { traceNote } from './engineTrace'
 import type { WorkerProgress } from './kokoro.worker'
+import { STORAGE_KEYS } from '@/utils/storageKeys'
 
 // 官方 ONNX 模型仓库（含 q8 量化权重）
 const MODEL_ID = 'onnx-community/kokoro-82m-v1.0-onnx'
@@ -86,7 +87,7 @@ const HOST_MIRROR = 'https://hf-mirror.com/'
 /** 下载停滞多久判该源不可用（放弃它，换下一个源重试） */
 const STALL_TIMEOUT_MS = 30_000
 /** 源选择的缓存键：成功过的源下次先用，不必每次都从最可能不通的那个开始 */
-const HOST_CACHE_KEY = 'starlight.kokoro.host'
+const HOST_CACHE_KEY = STORAGE_KEYS.kokoroHost.key
 
 
 // 运行时从 CDN 按需加载 kokoro-js（含其 onnxruntime-web 依赖），
@@ -95,7 +96,7 @@ const HOST_CACHE_KEY = 'starlight.kokoro.host'
 // 如需锁定版本，把末尾改为具体版本号，例如 kokoro-js@1.2.1
 const KOKORO_CDN = 'https://esm.sh/kokoro-js'
 
-const STORAGE_KEY = 'starlight.kokoro.enabled'
+const STORAGE_KEY = STORAGE_KEYS.kokoroEnabled.key
 
 // ---------- 模块级单例与状态 ----------
 let ttsInstance: KokoroTTSInstance | null = null

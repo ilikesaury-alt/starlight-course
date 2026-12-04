@@ -17,11 +17,17 @@ import {
   readBackupFile,
   summarize,
   type BackupSummary,
+  type BackupExtras,
   type PersistedState,
 } from '@/utils/backup'
 import { dataFilePath, isFilePersistenceActive } from '@/utils/storage'
 
-type Pending = { data: PersistedState; summary: BackupSummary; migratedFrom?: number }
+type Pending = {
+  data: PersistedState
+  summary: BackupSummary
+  migratedFrom?: number
+  extra?: BackupExtras
+}
 
 /** 摘要的一行小字：把「导出了什么」说清楚，而不是只报一个总数 */
 function summaryLine(s: BackupSummary): string {
@@ -81,13 +87,13 @@ export default function BackupPanel() {
       setError(res.error ?? '这个备份文件读不出学习数据。')
       return
     }
-    setPending({ data: res.data, summary: res.summary, migratedFrom: res.migratedFrom })
+    setPending({ data: res.data, summary: res.summary, migratedFrom: res.migratedFrom, extra: res.extra })
   }
 
   const onConfirm = () => {
     if (!pending) return
     try {
-      applyBackup(pending.data)
+      applyBackup(pending.data, pending.extra)
       setDone('学习数据已恢复 ✓')
       setPending(null)
     } catch (e) {

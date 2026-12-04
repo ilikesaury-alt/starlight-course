@@ -23,7 +23,7 @@ import { rocketGirlStories } from './rocketgirl'
 import { lookupZh, wordBase } from '@/utils/bookDict'
 import { RG_THEME } from './story-themes'
 import type { ReadingPassage, ReadingSentence } from './reading/index'
-import type { ReadingModule, ReadingSource } from './readingSeries'
+import { createCachedPassageOf, firstUniqueWords, type ReadingModule, type ReadingSource } from './readingSeries'
 import type { Word } from './starlight'
 import type { Story } from './story-types'
 
@@ -175,32 +175,19 @@ const rgModules: ReadingModule[] = rgArcs.map((arc) => {
  * 故按 key 缓存一次。旧 StoryPage 时代是用 useMemo 稳住的，并入 ReadingBook 后
  * 那层 useMemo 没了，缓存必须落在这里。
  */
-const PASSAGE_CACHE = new Map<string, ReadingPassage | undefined>()
-
-export function rgPassageOf(arcId: number, lessonId: number): ReadingPassage | undefined {
-  const key = `${arcId}-${lessonId}`
-  if (PASSAGE_CACHE.has(key)) return PASSAGE_CACHE.get(key)
-  const arc = rgArcs[arcId - 1]
-  const story = arc?.stories.find((s, i) => partOf(s, i + 1) === lessonId)
-  const passage = story ? rgPassage(story) : undefined
-  PASSAGE_CACHE.set(key, passage)
-  return passage
-}
+export const rgPassageOf = createCachedPassageOf(
+  (arcId: number, lessonId: number) => `${arcId}-${lessonId}`,
+  (arcId, lessonId) => {
+    const arc = rgArcs[arcId - 1]
+    const story = arc?.stories.find((s, i) => partOf(s, i + 1) === lessonId)
+    return story ? rgPassage(story) : undefined
+  },
+)
 
 /** 首屏宝藏词示例：第一弧里真实可点、有中文的前 5 个单词。 */
-export const rgHeroWords: string[] = (() => {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const s of rgArcs[0]?.stories ?? []) {
-    for (const w of rgReadingVocab(s)) {
-      if (seen.has(w.en)) continue
-      seen.add(w.en)
-      out.push(w.en)
-      if (out.length === 5) return out
-    }
-  }
-  return out
-})()
+export const rgHeroWords: string[] = firstUniqueWords(
+  (rgArcs[0]?.stories ?? []).flatMap((s) => rgReadingVocab(s)),
+)
 
 /** 喂给 ReadingBook 的完整数据源（自定义书：没有 level、没有系列切换条）。 */
 export const RG_READING_SOURCE: ReadingSource = {

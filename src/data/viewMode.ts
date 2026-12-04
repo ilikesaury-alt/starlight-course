@@ -13,9 +13,11 @@
 //    不是要防的人。真正的防线是「破坏性操作通过就不在孩子的路径上」，
 //    再加一道确认弹层（已有的 ConfirmDialog）。别把它当密码锁宣传。
 
+import { STORAGE_KEYS } from '@/utils/storageKeys'
+
 export type ViewMode = 'kid' | 'parent'
 
-export const VIEW_MODE_KEY = 'starlight-view-mode'
+export const VIEW_MODE_KEY = STORAGE_KEYS.viewMode.key
 
 /** 读取当前模式。**默认孩子模式** —— 默认值是最重要的产品决定：
  *  家长打开看到的少几块，孩子打开看到的全是他能用的。 */

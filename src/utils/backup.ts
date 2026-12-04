@@ -13,12 +13,19 @@
 // - 导入文件是**不可信输入**：按当前状态的值类型逐字段校验，
 //   坏文件要给出人话错误，而不是崩页面或写脏数据。
 // - 不依赖 Electron：网页版用 Blob 下载 + input[type=file] 读取，桌面版同一套代码。
+// - store 之外还有三份「用户数据」（数学错题 / 单词守卫题库与统计）走独立 localStorage，
+//   不在 partialize 里；它们放进信封的 `extra`（逻辑名 → 数组），旧备份无此字段照常导入。
+//   extra 绝不混入 validateData / migrate —— 那是 store 数据的专属流程。
 //
 // ⚠️ 本项目 tsconfig 是 `strict: false`，**判别联合（{ok:true,...} | {ok:false,...}）
 //    无法按 ok 收窄**（缺 strictNullChecks 时 TS 不做这个收窄）。所以 RestoreResult
 //    用「一个可选字段结构 + ok 布尔」表示，调用方先看 ok 再取字段。
 
 import { useCourseStore } from '@/store/useCourseStore'
+import { BACKUP_EXTRA_KEYS, type BackupExtraName } from './storageKeys'
+import { readMathWrong, writeMathWrong } from '@/data/mathWrong'
+import { readCustomBank, writeCustomBank } from '@/data/wordGuardBank'
+import { readWgStats, replaceWgStats } from '@/data/wordGuardStats'
 
 /** 备份文件的类型标识，防止把任意 JSON 当成备份导进来 */
 export const BACKUP_KIND = 'starlight-course-backup'
@@ -35,7 +42,19 @@ export interface BackupFile {
   storeVersion: number
   exportedAt: string
   data: PersistedState
+  /**
+   * store 之外的用户数据（数学错题 / 单词守卫题库与统计）。
+   * 只存逻辑名与数组值，不存原始 localStorage key；旧备份无此字段（undefined）。
+   */
+  extra?: Record<string, unknown>
 }
+
+/**
+ * 备份信封里 extra 的已校验形状。
+ * 键 = 原始 localStorage key（见 BACKUP_EXTRA_KEYS 的值），值 = 该 key 的数组内容。
+ * 用原始 key 而非逻辑别名，是为了 applyBackup 能直接对号入座写回，少一层映射。
+ */
+export type BackupExtras = Record<string, unknown[]>
 
 /** 备份内容的规模摘要，用于界面上的「导出了什么」与导入前确认 */
 export interface BackupSummary {
@@ -60,6 +79,8 @@ export interface RestoreResult {
   summary?: BackupSummary
   /** 备份来自旧版本时，记录原版本号，界面提示「会自动升级」 */
   migratedFrom?: number
+  /** store 之外的用户数据（已按 allowlist 校验）；旧备份无此字段 */
+  extra?: BackupExtras
   error?: string
 }
 
@@ -97,19 +118,33 @@ export function pickPersisted(state: unknown = useCourseStore.getState()): Persi
 // ---- 导出 ----
 
 /** 组装当前进度的备份对象（纯函数，便于单测） */
-export function buildBackup(data: PersistedState, now: Date = new Date()): BackupFile {
+export function buildBackup(
+  data: PersistedState,
+  now: Date = new Date(),
+  extra?: BackupExtras,
+): BackupFile {
   return {
     kind: BACKUP_KIND,
     schema: BACKUP_SCHEMA,
     storeVersion: storeVersion(),
     exportedAt: now.toISOString(),
     data,
+    ...(extra ? { extra } : {}),
   }
 }
 
-/** 从 store 当前状态组装备份 */
+/** 读三份独立用户数据，组成 extra（空数组也写，保持快照语义）。 */
+export function collectExtras(): BackupExtras {
+  return {
+    [BACKUP_EXTRA_KEYS.mathWrong]: readMathWrong(),
+    [BACKUP_EXTRA_KEYS.wordGuardBank]: readCustomBank(),
+    [BACKUP_EXTRA_KEYS.wordGuardStats]: readWgStats(),
+  }
+}
+
+/** 从 store 当前状态组装备份（含 store 外的用户数据） */
 export function buildCurrentBackup(now: Date = new Date()): BackupFile {
-  return buildBackup(pickPersisted(), now)
+  return buildBackup(pickPersisted(), now, collectExtras())
 }
 
 /** 备份文件名：带本地日期，方便家长在文件夹里认出哪份是哪天的 */
@@ -183,7 +218,7 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
  *
  * 不深挖字段内部语义 —— 那是 migrate 的活。
  */
-function validateData(raw: unknown, current: PersistedState): RestoreResult {
+function validateData(raw: unknown, current: PersistedState, allowEmpty = false): RestoreResult {
   if (!isPlainObject(raw)) return { ok: false, error: '备份文件里没有找到学习数据。' }
 
   const errors: string[] = []
@@ -227,10 +262,38 @@ function validateData(raw: unknown, current: PersistedState): RestoreResult {
   }
   // 判「空备份」要看当前字段：只有旧字段（如 masteredWords）也算有数据，
   // 因为它能被 migrate 变成真实的 SRS 卡片。
-  if (Object.keys(out).length === 0) {
+  if (Object.keys(out).length === 0 && !allowEmpty) {
     return { ok: false, error: '这个文件里没有任何可恢复的学习数据。' }
   }
   return { ok: true, data: out }
+}
+
+/**
+ * 校验备份信封里的 extra（独立于 store 数据流程）。
+ * - 只认 allowlist 里的原始 key，未知名静默忽略（向前兼容未来的新备份）；
+ * - 已知 key 必须是数组（内容逐项类型交给各模块的写入函数兜底），否则报错；
+ * - 条数上限防超大文件塞爆 localStorage。
+ */
+function validateExtras(raw: unknown): { ok: boolean; extras?: BackupExtras; error?: string } {
+  if (raw === undefined || raw === null) return { ok: true, extras: undefined }
+  if (!isPlainObject(raw)) return { ok: false, error: '备份里的附加数据格式不对。' }
+
+  const allowed = new Set<string>(Object.values(BACKUP_EXTRA_KEYS))
+  const out: BackupExtras = {}
+  const errors: string[] = []
+  for (const [key, value] of Object.entries(raw)) {
+    if (!allowed.has(key)) continue // 未知 key：忽略，不报错
+    if (!Array.isArray(value)) {
+      errors.push(key)
+      continue
+    }
+    // 与三个模块各自的条数上限取最大值（500 / 300 / 100）
+    out[key] = value.slice(0, 500)
+  }
+  if (errors.length > 0) {
+    return { ok: false, error: `备份里附加数据格式不对：${errors.join('、')}。` }
+  }
+  return { ok: true, extras: out }
 }
 
 /**
@@ -252,9 +315,11 @@ export async function parseBackup(text: string): Promise<RestoreResult> {
   //（zustand persist 存的是 { state, version }，家长从开发者工具里导出的往往是这种）
   let payload: unknown
   let fileVersion = currentVersion
+  let extraRaw: unknown
   if (parsed.kind === BACKUP_KIND) {
     payload = parsed.data
     if (typeof parsed.storeVersion === 'number') fileVersion = parsed.storeVersion
+    extraRaw = parsed.extra
   } else if (isPlainObject(parsed.state)) {
     payload = parsed.state
     if (typeof parsed.version === 'number') fileVersion = parsed.version
@@ -262,7 +327,12 @@ export async function parseBackup(text: string): Promise<RestoreResult> {
     return { ok: false, error: '认不出这个文件。请选择从本应用「导出」得到的备份文件。' }
   }
 
-  const checked = validateData(payload, pickPersisted())
+  const checkedExtras = validateExtras(extraRaw)
+  if (!checkedExtras.ok) return { ok: false, error: checkedExtras.error }
+
+  // 只玩单词守卫/数学的用户可能 store 数据是空的，但 extra 有内容 —— 放行。
+  const hasExtras = !!checkedExtras.extras && Object.keys(checkedExtras.extras).length > 0
+  const checked = validateData(payload, pickPersisted(), hasExtras)
   if (!checked.ok || !checked.data) return { ok: false, error: checked.error ?? '备份数据无效。' }
 
   // 跑 store 自己的迁移链：旧版本备份在这里被补齐成当前结构，
@@ -293,6 +363,7 @@ export async function parseBackup(text: string): Promise<RestoreResult> {
     data: cleaned,
     summary: summarize(cleaned),
     migratedFrom: fileVersion !== currentVersion ? fileVersion : undefined,
+    extra: checkedExtras.extras,
   }
 }
 
@@ -300,9 +371,18 @@ export async function parseBackup(text: string): Promise<RestoreResult> {
  * 把校验过的备份写入 store。
  * 用 setState 的合并语义（不 replace），避免把 actions 一起冲掉；
  * 随后 persist 中间件会自动把新状态写进 localStorage。
+ * extra 里的三份独立用户数据必须走各模块的写函数（不能裸 setItem），
+ * 否则 useSyncExternalStore 的 snapshot 缓存不会更新，页面仍显示旧数据。
  */
-export function applyBackup(data: PersistedState): void {
+export function applyBackup(data: PersistedState, extra?: BackupExtras): void {
   useCourseStore.setState(data as never, false)
+  if (!extra) return
+  const write = (key: string, list: unknown[]) => {
+    if (key === BACKUP_EXTRA_KEYS.mathWrong) writeMathWrong(list as ReturnType<typeof readMathWrong>)
+    else if (key === BACKUP_EXTRA_KEYS.wordGuardBank) writeCustomBank(list as ReturnType<typeof readCustomBank>)
+    else if (key === BACKUP_EXTRA_KEYS.wordGuardStats) replaceWgStats(list as ReturnType<typeof readWgStats>)
+  }
+  for (const [key, list] of Object.entries(extra)) write(key, list)
 }
 
 /** 读一个用户选中的文件并解析（不写入状态） */

@@ -2,7 +2,9 @@
 // 照 mathWrong.ts 模式：稳定快照 + 同页广播 + storage 事件 + 条数上限。
 // 只服务家长模式的学习统计面板。
 
-export const WG_STATS_KEY = 'starlight-wordguard-stats'
+import { STORAGE_KEYS } from '@/utils/storageKeys'
+
+export const WG_STATS_KEY = STORAGE_KEYS.wordGuardStats.key
 export const WG_STATS_LIMIT = 500
 
 export interface WgAnswer {
@@ -53,6 +55,11 @@ export function recordWgAnswer(a: WgAnswer): void {
 
 export function clearWgStats(): void {
   write([])
+}
+
+/** 整体替换统计（备份恢复用）：走私有 write，保证 snapshot 与订阅者同步刷新。 */
+export function replaceWgStats(list: WgAnswer[]): void {
+  write(Array.isArray(list) ? list : [])
 }
 
 export function subscribeWgStats(onChange: () => void): () => void {

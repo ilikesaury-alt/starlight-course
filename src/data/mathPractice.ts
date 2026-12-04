@@ -25,6 +25,8 @@
 //  错题单独存 localStorage（见 mathWrong.ts），不升 persist 版本号。
 // ============================================================
 
+import { shuffleWith } from '@/utils/shuffle'
+
 export interface StepChoice {
   label: string
   correct: boolean
@@ -656,13 +658,9 @@ function mulberry32(seed: number): () => number {
   }
 }
 
+// 洗牌统一走 utils/shuffle（Fisher–Yates），仍用 mulberry32 作种子源以复现。
 function shuffle<T>(arr: T[], rnd: () => number): T[] {
-  const a = arr.slice()
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
+  return shuffleWith(arr, rnd)
 }
 
 /**

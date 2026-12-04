@@ -740,10 +740,6 @@ export const u2_frames: SentenceFrame[] = [
   },
 ]
 
-export function framesOfLesson2(unitSlug: string, lessonId: number): SentenceFrame[] {
-  return u2_frames.filter((f) => f.unitSlug === unitSlug && f.lessonId === lessonId)
-}
-
 // ============================================================================
 // 4. 阅读短文（连贯小故事，keyed '2-<lesson>'；至少 3、4，另加 11）
 // ============================================================================
@@ -1012,10 +1008,6 @@ export const u2_reading: Record<string, ReadingPassage> = {
       ],
     ],
   },
-}
-
-export function getReadingPassage2(unitId: number, lessonId: number): ReadingPassage | undefined {
-  return u2_reading[`${unitId}-${lessonId}`]
 }
 
 // ============================================================================

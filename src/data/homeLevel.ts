@@ -10,8 +10,9 @@
 // （`storage` 事件只在**别的**标签页触发），得自己在写入时广播。
 
 import type { StarlightLevel } from '@/data/starlightSeries'
+import { STORAGE_KEYS } from '@/utils/storageKeys'
 
-export const HOME_LEVEL_KEY = 'starlight-home-level'
+export const HOME_LEVEL_KEY = STORAGE_KEYS.homeLevel.key
 
 export function readHomeLevel(): StarlightLevel {
   try {

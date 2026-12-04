@@ -89,3 +89,41 @@ export function readingHeroWords(src: ReadingSource): string[] {
 export function readingStoryCount(src: ReadingSource): number {
   return src.mods.reduce((n, m) => n + readingLessonsOf(src, m).length, 0)
 }
+
+/**
+ * 自定义书（RG / Fly Guy / Winnie / Frog）共用的「按 key 缓存 passageOf」工厂。
+ *
+ * 为什么必须有缓存：ReadingZone 的 useEffect([passage]) 会在引用变化时 cancelSpeech，
+ * 而 ReadingBook 每次渲染（含切「慢速 / 记忆 / 中文」、SRS 更新）都会调 passageOf。
+ * 若每次现算新对象，孩子点一下按钮朗读就被掐断。这里按 key 缓存，返回稳定引用。
+ *
+ * build 接收与 passageOf 相同的参数，返回 undefined 表示该 key 没有短文（也缓存，
+ * 避免死链被反复现算）。四个适配器各自保留同名 wrapper 导出，调用方零改动。
+ */
+export function createCachedPassageOf<K extends string | number, A extends unknown[]>(
+  keyOf: (...args: A) => K,
+  build: (...args: A) => ReadingPassage | undefined,
+): (...args: A) => ReadingPassage | undefined {
+  const cache = new Map<K, ReadingPassage | undefined>()
+  return (...args: A) => {
+    const key = keyOf(...args)
+    if (cache.has(key)) return cache.get(key)
+    const passage = build(...args)
+    cache.set(key, passage)
+    return passage
+  }
+}
+
+/** 首屏宝藏词：从词表按顺序取前 n 个不重复的单词（大小写不敏感）。 */
+export function firstUniqueWords(words: { en: string }[], n = 5): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const w of words) {
+    const en = w.en.trim()
+    if (!en || seen.has(en.toLowerCase())) continue
+    seen.add(en.toLowerCase())
+    out.push(en)
+    if (out.length === n) break
+  }
+  return out
+}

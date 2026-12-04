@@ -4,9 +4,12 @@
 import type { QuizItem } from '@/components/QuizEngine'
 import type { BookTextChapter } from '@/data/story-types'
 import { BOOK_WORD_ZH, lookupZh, wordBase } from './bookDict'
+import { shuffle as fairShuffle } from './shuffle'
 
+// 旧实现 `[...arr].sort(() => Math.random() - 0.5)` 是有偏洗牌
+// （比较器不满足传递性 → 各位置概率不均，悄悄改变出题分布），改用 Fisher–Yates。
 export function shuffle<T>(arr: T[]): T[] {
-  return [...arr].sort(() => Math.random() - 0.5)
+  return fairShuffle(arr)
 }
 
 /** 仅替换首个词边界命中的单词（保留原大小写与相邻标点），用于把原句中的目标词挖空。 */

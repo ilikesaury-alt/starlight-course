@@ -384,19 +384,22 @@ export const BOOK_WORD_ZH: Record<string, string> = {
 
 }
 
+/** 只补缺失键，绝不覆盖既有释义（多套绘本词典合并的单一口径）。 */
+function mergeMissing(target: Record<string, string>, source: Record<string, string>): void {
+  for (const [en, zh] of Object.entries(source)) {
+    if (target[en] === undefined) target[en] = zh
+  }
+}
+
 // 青蛙与蟾蜍（Frog and Toad）绘本词汇（252 词：toad/button/woods/porch…）。
 // ⚠️ 只补 BOOK_WORD_ZH 里**缺失**的键，绝不覆盖既有释义（最安全）。
 // 已验证与 Starlight 课本原文（bookQuiz 出题来源）几乎零重叠（仅 sick/mother），
 // 不影响出题分布；详见 src/data/frogDict.ts 头部说明。
-for (const [en, zh] of Object.entries(FROG_DICT)) {
-  if (BOOK_WORD_ZH[en] === undefined) BOOK_WORD_ZH[en] = zh
-}
+mergeMissing(BOOK_WORD_ZH, FROG_DICT)
 
 // Winnie the Witch 绘本词汇（20 词：winnie/wilbur/witch/rosebush…）。
 // 同样只补缺失键；已验证与 Starlight 课本原文零重叠，不影响出题。
-for (const [en, zh] of Object.entries(WINNIE_DICT)) {
-  if (BOOK_WORD_ZH[en] === undefined) BOOK_WORD_ZH[en] = zh
-}
+mergeMissing(BOOK_WORD_ZH, WINNIE_DICT)
 
 // 查词：先精确匹配，再尝试去掉常见词尾(-s/-es/-ed/-ing/-ly/-er/-est)回退到词根。
 export function lookupZh(base: string): string | undefined {

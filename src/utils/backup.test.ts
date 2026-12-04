@@ -62,6 +62,17 @@ describe('pickPersisted —— 字段清单与 store 的 partialize 同源', () 
     }
   })
 
+  it('恰好 19 个持久化键（store 拆分后格式不变的生命线）', () => {
+    const keys = Object.keys(pickPersisted()).sort()
+    expect(keys).toEqual([
+      'activityLog', 'chineseQuiz', 'completedChinese', 'completedEng3a',
+      'completedPreviews', 'completedQuizzes', 'completedStories', 'eng3aQuiz',
+      'eng3aRecite', 'extensionRound', 'lessonCompleted', 'lessonDoneOn',
+      'profile', 'readingDoneOn', 'reciteCheckins', 'starlightExtensions',
+      'srsCards', 'totalStars', 'wrongWords',
+    ].sort())
+  })
+
   it('partialize 与 pickPersisted 返回同一批字段名', () => {
     const partialize = useCourseStore.persist.getOptions().partialize
     expect(typeof partialize).toBe('function')
@@ -222,5 +233,82 @@ describe('applyBackup —— 不冲掉 actions', () => {
     expect(typeof store.addStars).toBe('function')
     store.addStars(2)
     expect(useCourseStore.getState().totalStars).toBe(3)
+  })
+})
+
+// ---- store 之外的用户数据（extra）----
+import { recordMathWrong, readMathWrong, MATH_WRONG_KEY } from '@/data/mathWrong'
+import { writeCustomBank, readCustomBank, WG_BANK_KEY, type BankWord } from '@/data/wordGuardBank'
+import { recordWgAnswer, getWgStatsSnapshot, WG_STATS_KEY, type WgAnswer } from '@/data/wordGuardStats'
+import { STORAGE_KEYS } from './storageKeys'
+
+const wrongItem = {
+  id: 'm1', stem: '1+1?', given: '3', answer: '2', step: 'answer' as const, at: 1,
+}
+const bankWord: BankWord = { en: 'zebra', zh: '斑马' }
+const wgAnswer: WgAnswer = {
+  en: 'cat', zh: '猫', correct: true, ms: 500, mode: 'solo', at: 1,
+}
+
+describe('备份 extra —— store 之外的用户数据', () => {
+  it('导出时带上三份独立数据', () => {
+    recordMathWrong(wrongItem)
+    writeCustomBank([bankWord])
+    recordWgAnswer(wgAnswer)
+    const file = buildCurrentBackup()
+    expect(file.extra?.[MATH_WRONG_KEY]).toEqual([wrongItem])
+    expect(file.extra?.[WG_BANK_KEY]).toEqual([bankWord])
+    expect(file.extra?.[WG_STATS_KEY][0].en).toBe('cat')
+  })
+
+  it('往返：清空后从备份恢复，三份数据都回来且快照同步', async () => {
+    recordMathWrong(wrongItem)
+    writeCustomBank([bankWord])
+    recordWgAnswer(wgAnswer)
+    const file = buildCurrentBackup()
+
+    localStorage.clear()
+    useCourseStore.getState().resetAll()
+    expect(readMathWrong()).toEqual([])
+
+    const res = await parseBackup(JSON.stringify(file))
+    expect(res.ok).toBe(true)
+    const before = getWgStatsSnapshot()
+    applyBackup(res.data!, res.extra)
+
+    expect(readMathWrong()[0].id).toBe('m1')
+    expect(readCustomBank()[0].en).toBe('zebra')
+    expect(getWgStatsSnapshot()[0].en).toBe('cat')
+    // 走写函数 → snapshot 换引用（不是裸 setItem 后仍旧快照）
+    expect(getWgStatsSnapshot()).not.toBe(before)
+  })
+
+  it('旧备份无 extra：不覆盖现有独立数据', async () => {
+    recordMathWrong(wrongItem)
+    const res = await parseBackup(JSON.stringify({
+      kind: BACKUP_KIND, schema: 1, storeVersion: storeVersion(),
+      exportedAt: new Date().toISOString(), data: pickPersisted(),
+    }))
+    expect(res.ok).toBe(true)
+    expect(res.extra).toBeUndefined()
+    applyBackup(res.data!, res.extra)
+    expect(readMathWrong()[0].id).toBe('m1')
+  })
+
+  it('未知 extra key 被忽略，已知但格式坏给人话错误', async () => {
+    const file = JSON.stringify({
+      kind: BACKUP_KIND, data: pickPersisted(),
+      extra: { 'starlight.unknown-key': [1], [STORAGE_KEYS.mathWrong.key]: 'not-array' },
+    })
+    const res = await parseBackup(file)
+    expect(res.ok).toBe(false)
+    expect(res.error).toContain('附加数据格式不对')
+  })
+
+  it('空 store + 非空 extra 也能恢复（只玩单词守卫的用户）', async () => {
+    recordWgAnswer(wgAnswer)
+    const file = buildCurrentBackup()
+    const res = await parseBackup(JSON.stringify(file))
+    expect(res.ok).toBe(true)
   })
 })
