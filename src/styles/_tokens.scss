@@ -142,7 +142,7 @@ $motion-hover: 150ms;   // hover / 色彩过渡上限
 $motion-press: 120ms;   // 按压反馈
 $lift: 2px;             // 可点卡 hover 抬升
 $focus-ring: 2px;       // 键盘焦点环宽度
-$moment-once: 420ms;    // 首页一次性入场时长（庆祝用单独 keyframes）
+$moment-once: 600ms;    // 首页一次性入场时长上限（PACE §4.4；庆祝用单独 keyframes）
 $tap-min: 44px;         // 最小点击区域
 
 // ---------- 动效 / 层级 ----------

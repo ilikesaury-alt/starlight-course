@@ -128,21 +128,25 @@
 
 ---
 
-## 7. 令牌与实现契约（待落地）
+## 7. 令牌与实现契约（已落地）
 
-> 当前 `_tokens.scss` 已有颜色/间距/字号/圆角/阴影令牌；交互层令牌尚未加，以下为**约定**，实现时补齐。
+> SCSS 真源在 `src/styles/_tokens.scss:139-146`，`:root` CSS 变量在同文件 `:267-273`。
+> 全局 reduced-motion 兜底在 `src/styles/_motion-reduce.scss`（`index.scss` 最后加载）。
+> 改取值只改令牌，调用点一律 `var(--xxx)`，**不要再写死兜底值**（写死会让令牌改了不生效）。
 
-| 令牌 | 约定值 | 用途 |
+| 令牌 | 取值 | 用途 |
 |---|---|---|
 | `--motion-hover` | 150ms | hover/press 过渡 |
 | `--motion-press` | 120ms | 按压反馈 |
 | `--lift` | 2px | 可点卡 hover 抬升 |
 | `--focus-ring` | 2px | 焦点环宽度 |
-| `--moment-once` | 600ms | 一次性庆祝动效上限 |
+| `--moment-once` | 600ms | 一次性入场/庆祝动效上限 |
 | `--tap-min` | 44px | 最小点击区域 |
 
 - hover 层只加在「可点」状态，禁止给纯文本/静态块加。
-- `prefers-reduced-motion` 下把上述动效置为 `none`，内容保持可见。
+- `prefers-reduced-motion` 下：各模块的局部 `@media`（带语义，如「保留颜色反馈」）照旧；
+  全局兜底 `_motion-reduce.scss` 把所有 animation/transition 压到 0.01ms 并清零 delay，
+  确保没有漏网的循环动效；**内容始终可见**（`fill-mode:both` 的入场动画靠清 delay 收回 opacity）。
 
 ---
 

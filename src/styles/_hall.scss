@@ -142,7 +142,11 @@
 // 用 `.home-entries.hall .hall-card`（0,3,0）稳定压过它。
 // 兜底白底（单类 0,1,0）：低于下面各模块的 `.xx-home-entry.hall-card`（0,2,0），
 // 只给「没写底色」的卡兜住，避免透出页面骨白背景看起来像缺了一块。
-.hall-card { background: var(--card); }
+.hall-card {
+  background: var(--card);
+  // PACE §3.1：可点卡 = 白底 + 1px 控件边（浮起靠色阶/细边，不靠阴影）
+  border: 1px solid var(--line-2);
+}
 .home-entries.hall .hall-card {
   position: relative;
   display: flex;
@@ -209,6 +213,16 @@
   transition: transform var(--motion-hover, 150ms) ease;
   // hover 时「继续学 … →」整段轻轻前移，箭头就是「往里走」的暗示
   .hall-card:hover & { transform: translateX(3px); }
+}
+// 阅读卡的「→」标记：卡片是 column 排版，箭头绝对定位到右上角，
+// 不占正文流、不改任何锚定文案/class。
+.hall-card-go--arrow {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-size: var(--fs-lg);
+  line-height: 1;
+  pointer-events: none;
 }
 .hall-due {
   font-size: var(--fs-xs);
@@ -485,7 +499,7 @@
 .home--workbench > .section-title,
 .home--workbench > .sl-level-block,
 .home--workbench > .home-entries {
-  animation: hall-rise var(--moment-once, 420ms) ease-out both;
+  animation: hall-rise var(--moment-once) ease-out both;
 }
 .home--workbench > .wb-context-bar { animation-delay: 0.04s; }
 .home--workbench > .today-card { animation-delay: 0.08s; }

@@ -137,7 +137,7 @@ export default function BookWall() {
                 </span>
               </span>
               {s.available ? (
-                <span className="module-arrow" aria-hidden="true">›</span>
+                <span className="module-arrow" aria-hidden="true">→</span>
               ) : (
                 <span className="bw-soon">准备中</span>
               )}

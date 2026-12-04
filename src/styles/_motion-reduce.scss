@@ -1,0 +1,21 @@
+// ============================================================
+//  全局 reduced-motion 兜底（PACE 契约 §4.4）
+//  ------------------------------------------------------------
+//  · 各模块已有自己的局部 @media（带语义，如「保留颜色反馈」），这里不删它们，
+//    只做**补漏**：任何没写局部规则的动效在系统开启「减少动态效果」时也必须静止。
+//  · 必须在 index.scss 最后加载，用 !important 压过所有前置规则。
+//  · delay 一并归零：fill-mode:both 的入场动画若只压 duration 不清 delay，
+//    延迟期会把元素停在 from{opacity:0}，等于把内容藏起来 —— 契约要求内容不隐藏。
+// ============================================================
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

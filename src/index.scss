@@ -53,5 +53,8 @@
 @use 'styles/math-practice';
 // 单词守卫战（/word-guard）：游戏化单词练习，PACE 纸页独立页。
 @use 'styles/word-guard';
-// 工作台视觉骨架：必须最后加载，只覆盖 .home--workbench / .wb-* 作用域。
+// 工作台视觉骨架：只覆盖 .home--workbench / .wb-* 作用域。
 @use 'styles/workbench';
+// 全局 reduced-motion 兜底：必须最后加载，用 !important 压过前面所有模块的动效。
+// 只补漏不隐藏内容；各模块带语义的局部 @media 保留。
+@use 'styles/motion-reduce';

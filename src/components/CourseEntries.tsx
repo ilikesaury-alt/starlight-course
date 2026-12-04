@@ -197,6 +197,7 @@ export default function CourseEntries() {
 
           <div className="hall-reading">
             <Link to={readingPath} className="rd-home-entry hall-card hall-card--read">
+              <span className="hall-card-go hall-card-go--arrow" aria-hidden="true">→</span>
               <span className="hall-card-glyph" aria-hidden="true">
                 <BookOpen size={22} strokeWidth={1.9} />
               </span>
@@ -207,6 +208,7 @@ export default function CourseEntries() {
             </Link>
 
             <Link to="/books" className="bw-home-entry hall-card hall-card--read">
+              <span className="hall-card-go hall-card-go--arrow" aria-hidden="true">→</span>
               <span className="hall-card-glyph" aria-hidden="true">
                 <Library size={22} strokeWidth={1.9} />
               </span>

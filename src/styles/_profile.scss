@@ -67,6 +67,11 @@
     outline: none;
     border-color: var(--brand);
   }
+  // PACE §3.2：键盘焦点环（与 focus-ring mixin 同值）
+  &:focus-visible {
+    outline: var(--focus-ring, 2px) solid var(--brand);
+    outline-offset: 2px;
+  }
 }
 
 .pc-avatars {

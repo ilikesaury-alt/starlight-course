@@ -105,6 +105,8 @@
   outline: none;
   transition: border-color 0.15s;
   &:focus { border-color: var(--brand, var(--brand-deep)); }
+  // PACE §3.2：键盘焦点环（鼠标点击只改 border，不弹环）
+  @include focus-ring;
 }
 .rg-card .module-info { min-width: 0; }
 .rg-title {

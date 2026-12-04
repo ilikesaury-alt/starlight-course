@@ -97,4 +97,17 @@ describe('首页 Starlight 册次切换', () => {
     expect(container.querySelector('.rd-home-entry')!.getAttribute('href')).toBe('/reading')
     expect(localStorage.getItem(HOME_LEVEL_KEY)).toBe('starlight')
   })
+
+  it('PACE §3.1：两张阅读卡都有「→」可点标记，且锚定文案一个没动', () => {
+    const { container } = renderPage()
+    for (const cls of ['rd-home-entry', 'bw-home-entry']) {
+      const card = container.querySelector(`.${cls}`)!
+      const arrow = card.querySelector('.hall-card-go--arrow')
+      expect(arrow, `${cls} 应有可点箭头`).toBeTruthy()
+      expect(arrow!.textContent).toBe('→')
+      expect(arrow!.getAttribute('aria-hidden')).toBe('true')
+    }
+    expect(screen.getByText('阅读小故事')).toBeTruthy()
+    expect(screen.getByText('绘本桥梁书馆')).toBeTruthy()
+  })
 })

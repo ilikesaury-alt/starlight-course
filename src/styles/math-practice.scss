@@ -336,6 +336,8 @@
     color: var(--ink);
     background: var(--card);
     &:focus { outline: none; border-color: var(--mp-hue); }
+    // PACE §3.2：键盘焦点环（与 focus-ring mixin 同值）
+    &:focus-visible { outline: var(--focus-ring, 2px) solid var(--mp-hue); outline-offset: 2px; }
     &:disabled { background: var(--bg-3); color: var(--ink-mute); }
   }
   .mp-btn {
