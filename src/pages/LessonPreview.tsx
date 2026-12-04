@@ -101,7 +101,7 @@ export default function LessonPreview() {
     fallbackEmoji: mod?.emoji,
   })
 
-  const lessons = mod?.lessons ?? []
+  const lessons = useMemo(() => mod?.lessons ?? [], [mod])
   const lessonIdx = lessons.findIndex((l) => String(l.id) === lessonId)
   const lesson = lessonIdx >= 0 ? lessons[lessonIdx] : null
   const nextLesson = lessonIdx >= 0 ? lessons[lessonIdx + 1] : undefined
@@ -188,8 +188,9 @@ export default function LessonPreview() {
       )
     }
     return items
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mod?.slug, lesson?.id])
+    // 补全闭包实际读取的纯数据依赖：E 课堂加词后 words 变化，闯关题要跟着刷新。
+    // 这些值都来自查表/useMemo，引用稳定，补进去不会造成重复计算死循环。
+  }, [words, lessons, chapters, mod, lesson])
 
   // 进入某课时,把该课的单词和句型批量种子化进 SRS 调度池
   useEffect(() => {

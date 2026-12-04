@@ -1,28 +1,17 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import {
-  type SrsCard,
-  createNewCard,
-  scheduleNext,
-  isDue,
-  dueOf,
-  sortDueCards,
-  dayStamp,
-} from '../data/srs'
+import { type SrsCard, dayStamp } from '../data/srs'
 import { MODULE_LIST, type ModuleId } from '../data/modules'
 import {
   type ActivityLog,
   type ActivityKind,
   normalizeActivityLog,
-  touchActivity,
-  addStarsToActivity,
 } from '../data/activityLog'
 import { DEFAULT_GRADE, normalizeGrade, type GradeId } from '../data/grades'
 import { modules as starlightModules, type Word } from '../data/starlight'
 import type { SentenceFrame } from '../data/sentenceFrame'
-import { frameCardKey } from '../data/sentenceFrame'
 import { migrateFromLeitner } from '../data/fsrsScheduler'
-import { EXT_LIMIT, type ExtWord } from '../data/extensionTopics'
+import type { ExtWord } from '../data/extensionTopics'
 import { clearMathWrong } from '../data/mathWrong'
 import { clearCustomBank } from '../data/wordGuardBank'
 import { clearWgStats } from '../data/wordGuardStats'
@@ -41,10 +30,6 @@ import { createExtensionsSlice } from './slices/extensionsSlice'
 // 引用 —— 在 store 里 import 课程数据等于把课程数据塞进首屏 chunk(实测 +125KB gzip)。
 // 运行时需要的课表由页面传进来(见 markPreviewDone / markLessonDone 的参数)。
 const lessonsOf = (unitId: string) => starlightModules.find((m) => m.slug === unitId)?.lessons ?? []
-
-/** 拓展词属于哪一册:预备级的 lessonKey 形如 `${单元}-${课}`,第一册形如 `s1-${单元}-${课}`。 */
-const moduleOfLessonKey = (lessonKey: string): ModuleId =>
-  lessonKey.startsWith('s1-') ? 'starlight1' : 'starlight'
 
 export interface WrongWord {
   en: string

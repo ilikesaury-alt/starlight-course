@@ -63,8 +63,9 @@ export default function WordGuardPage() {
   // 一局固定 40 题：四种题型按年级比例混合，seed 每局变化 → 题目不同
   const questions = useMemo(
     () => buildRound(pool, roundSeed || Date.now(), 40, grade, lessonCompleted, source, unit),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pool, roundSeed, grade, source, unit],
+    // lessonCompleted 是 buildRound 的直接入参（learned 词源会读它），显式列入依赖，
+    // 避免将来 pool 逻辑变化时这里悄悄读到旧闭包；它是 store 里的稳定引用，不会死循环。
+    [pool, roundSeed, grade, source, unit, lessonCompleted],
   )
   const units = sourceUnits(source)
   const currentUnit = units.find((u) => u.slug === unit)

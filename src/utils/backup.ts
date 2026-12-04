@@ -22,7 +22,7 @@
 //    用「一个可选字段结构 + ok 布尔」表示，调用方先看 ok 再取字段。
 
 import { useCourseStore } from '@/store/useCourseStore'
-import { BACKUP_EXTRA_KEYS, type BackupExtraName } from './storageKeys'
+import { BACKUP_EXTRA_KEYS } from './storageKeys'
 import { readMathWrong, writeMathWrong } from '@/data/mathWrong'
 import { readCustomBank, writeCustomBank } from '@/data/wordGuardBank'
 import { readWgStats, replaceWgStats } from '@/data/wordGuardStats'

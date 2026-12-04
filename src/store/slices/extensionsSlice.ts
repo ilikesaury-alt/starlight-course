@@ -1,6 +1,5 @@
 // E 课堂拓展词 slice：按课录入/自动填充，自动播种进复习池（extension 来源）。
 import type { StateCreator } from 'zustand'
-import type { ModuleId } from '@/data/modules'
 import type { Word } from '@/data/starlight'
 import { EXT_LIMIT, type ExtWord } from '@/data/extensionTopics'
 import { createNewCard } from '@/data/srs'
