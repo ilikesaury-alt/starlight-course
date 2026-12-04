@@ -102,6 +102,9 @@
 .wg-result-link { font-size: 14px; color: var(--brand-deep); text-decoration: none; &:hover { text-decoration: underline; } }
 .wg-giveup-btn { min-height: 40px; padding: 8px 18px; font-size: 14px; font-weight: 700; border-radius: 12px; cursor: pointer; color: #6b7280; background: var(--card); border: 1px solid var(--line); }
 .wg-retry-btn { min-height: 40px; padding: 8px 18px; font-size: 14px; font-weight: 700; border-radius: 12px; cursor: pointer; color: #fff; background: var(--wg-hue); border: none; &:disabled { opacity: .5; } }
+// iframe 加载失败兜底：同结算卡一样居中白纸，不堆砌杂物
+.wg-load-failed { text-align: center; padding: 48px 20px; h2 { font-size: 22px; margin: 10px 0 6px; color: #14532d; } p { font-size: 15px; color: #6b7280; margin-bottom: 20px; } .wg-retry-btn, .wg-giveup-btn { margin: 4px; } }
+.wg-load-failed-emoji { font-size: 56px; line-height: 1; }
 
 // 家长面板
 .wg-parent { margin-top: 24px; border-top: 2px dashed var(--line); padding-top: 16px; h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; } }

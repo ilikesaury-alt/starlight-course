@@ -12,8 +12,23 @@ import { gradeAtLeast } from './grades'
 
 export type WordSource = 'starlight' | 'eng3a' | 'learned'
 
+// 出题的确定性扰动量：同一 seed 必得同一局，便于复现与 e2e 断言。
+// 三个互质数让「题型选择 / 干扰项 / 选项排序」各自的随机流彼此错开。
+const TYPE_SEED_SALT = 0x5eed
+const DISTRACTOR_STEP = 7919
+const OPTION_STEP = 104729
+
 /** 内部用词：带 3A 例句，供句型题用（对外仍是 Word 的超集） */
 interface GuardWord extends Word { sentence?: string; sentenceZh?: string }
+
+/** 按小写 en 去重追加（collectLessonWords / collectSourceWords 共用） */
+function dedupPush<T extends { en: string }>(seen: Set<string>, out: T[], w: T): void {
+  const k = w.en.toLowerCase()
+  if (k && !seen.has(k)) {
+    seen.add(k)
+    out.push(w)
+  }
+}
 
 export interface SourceUnit { slug: string; title: string; titleZh: string; emoji: string }
 
@@ -98,13 +113,7 @@ function shuffle<T>(list: T[], seed: number): T[] {
 export function collectLessonWords(lessonCompleted: Record<string, number[]>): Word[] {
   const seen = new Set<string>()
   const out: Word[] = []
-  const push = (w: Word) => {
-    const k = w.en.toLowerCase()
-    if (k && !seen.has(k)) {
-      seen.add(k)
-      out.push(w)
-    }
-  }
+  const push = (w: Word) => dedupPush(seen, out, w)
   Object.entries(lessonCompleted ?? {}).forEach(([slug, ids]) => {
     const mod = getModule(slug)
     if (!mod) return
@@ -132,13 +141,7 @@ export function collectSourceWords(
 ): GuardWord[] {
   const seen = new Set<string>()
   const out: GuardWord[] = []
-  const push = (w: GuardWord) => {
-    const k = w.en.toLowerCase()
-    if (k && !seen.has(k)) {
-      seen.add(k)
-      out.push(w)
-    }
-  }
+  const push = (w: GuardWord) => dedupPush(seen, out, w)
   const asWord = (w: EngWord): GuardWord => ({
     en: w.en, zh: w.zh, emoji: w.emoji ?? '🔤',
     sentence: w.sentence, sentenceZh: w.sentenceZh,
@@ -267,16 +270,16 @@ export function buildRound(
   const order = shuffle(pool, seed)
   const count = Math.min(n, order.length)
   const tier = tierOf(grade)
-  const rnd = hashSeed(seed ^ 0x5eed)
+  const rnd = hashSeed(seed ^ TYPE_SEED_SALT)
   const frames = framePool(source, unit, pool, lessonCompleted ?? {})
   return Array.from({ length: count }, (_, i) => {
     const word = order[i]
     const type = pickType(tier, rnd())
     const others = shuffle(
       pool.filter((w) => w.en.toLowerCase() !== word.en.toLowerCase()),
-      seed ^ ((i + 1) * 7919),
+      seed ^ ((i + 1) * DISTRACTOR_STEP),
     ).slice(0, 3)
-    const options = shuffle([word, ...others], seed + (i + 1) * 104729)
+    const options = shuffle([word, ...others], seed + (i + 1) * OPTION_STEP)
     const answer = options.indexOf(word)
 
     // 句型填空：用框架的 options 作候选，整句中文作提示

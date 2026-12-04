@@ -14,6 +14,8 @@ declare global {
  * W3 四种题型都能出现并答对回流（选择题/听音/拼读/句型）
  * W4 听音题触发 WG_SPEAK 桥 + 🔊 按钮
  * W5 家长模式显示统计/题库，孩子模式不显示
+ * W7 iframe 加载失败 → 兜底卡片 + 重新加载
+ * W8 伪造 source 的 WG_SETTLED 不能加星（postMessage 安全加固回归）
  */
 const GAME = '#/word-guard'
 
@@ -129,22 +131,23 @@ test.describe('单词守卫战 5.0', () => {
     const frame = page.frameLocator('iframe.wg-iframe')
     await expect(frame.locator('.grid-cell').first()).toBeVisible({ timeout: 15_000 })
 
-    // 连续种植物，最多 8 次，遇到四选一选择题就答
+    // 连续种植物，最多 14 次，遇到题就答（选择题点首项、输入题随便填）——
+    // 游戏出题节奏随机，早年只碰 8 次且跳过输入题，CI 并行时曾 35s 都没答成一题。
     let answered = false
-    for (let i = 0; i < 8 && !answered; i++) {
+    for (let i = 0; i < 14 && !answered; i++) {
       const card = frame.locator('.plant-card:not(.shovel)').nth(i % 3)
       if (!(await card.isEnabled().catch(() => false))) continue
-      await card.click({ timeout: 2000 }).catch(() => {})
-      await frame.locator('.grid-cell').nth(5 + i * 2).click({ force: true, timeout: 2000 }).catch(() => {})
+      await card.click({ timeout: 1500 }).catch(() => {})
+      await frame.locator('.grid-cell').nth(2 + (i * 3) % 38).click({ force: true, timeout: 1500 }).catch(() => {})
       const modal = frame.locator('.qmodal:not(.hidden)')
       if (!(await modal.isVisible().catch(() => false))) continue
-      const optCount = await frame.locator('.q-opt').count()
-      if (optCount > 0) {
-        await frame.locator('.q-opt').first().click({ timeout: 2000, force: true })
+      if (await frame.locator('.q-opt').count() > 0) {
+        await frame.locator('.q-opt').first().click({ timeout: 1500, force: true }).catch(() => {})
         answered = true
-      } else {
-        // 输入题先跳过
-        await frame.locator('.q-opt').first().click({ timeout: 500, force: true }).catch(() => {})
+      } else if (await frame.locator('.q-input').count() > 0) {
+        await frame.locator('.q-input').fill('cat')
+        await frame.locator('.q-btn').first().click({ timeout: 1500, force: true }).catch(() => {})
+        answered = true
       }
     }
     await expect.poll(
@@ -199,5 +202,49 @@ test.describe('单词守卫战 5.0', () => {
     await seed(page, 'g6', 'kid')
     await expect(page.getByRole('heading', { name: /家长面板/ })).toHaveCount(0)
     expect(await page.content()).not.toContain('题库管理')
+  })
+
+  test('W7 iframe 加载失败 → 兜底卡片 + 重新加载', async ({ page }) => {
+    await seed(page, 'g1')
+    // 掐断游戏页：iframe 打不开 → 父页 10s 看门狗触发兜底
+    await page.route('**/pvz-edu/index.html', (route) => route.abort())
+    await page.goto(GAME)
+    await page.locator('[data-testid="wg-mode-solo"]').click()
+    await page.getByRole('button', { name: /开始守卫/ }).click()
+    const failed = page.getByTestId('wg-load-failed')
+    await expect(failed).toBeVisible({ timeout: 15_000 })
+    await expect(failed).toContainText('游戏没加载出来')
+    // 「重新加载」去掉 route 后能回到游戏
+    await page.unroute('**/pvz-edu/index.html')
+    await failed.getByRole('button', { name: '重新加载' }).click()
+    await expect(page.locator('iframe.wg-iframe')).toBeVisible()
+    await expect(failed).toHaveCount(0)
+  })
+
+  test('W8 伪造 source 的 WG_SETTLED 不能加星（postMessage 加固）', async ({ page }) => {
+    await seed(page, 'g1')
+    await page.goto(GAME)
+    await page.locator('[data-testid="wg-mode-solo"]').click()
+    await page.getByRole('button', { name: /开始守卫/ }).click()
+    const frame = page.frameLocator('iframe.wg-iframe')
+    await expect(frame.locator('.grid-cell').first()).toBeVisible({ timeout: 15_000 })
+
+    // 从同源 iframe 里读到真实 token（注入成功）；token 正确但**来源错误**
+    const token = await page.evaluate(() => {
+      const iframe = document.querySelector('iframe.wg-iframe') as HTMLIFrameElement
+      return (iframe.contentWindow as Window & { __WG_INIT__?: { token: string } }).__WG_INIT__?.token
+    })
+    expect(token).toBeTruthy()
+
+    // 从父窗口（source=window，而非 iframe.contentWindow）伪造一条满分结算
+    await page.evaluate((t) => {
+      window.postMessage({ type: 'WG_SETTLED', token: t, payload: { win: true, kills: 99, correct: 40, total: 40 } }, '*')
+    }, token)
+    await page.waitForTimeout(300)
+
+    // 星星没变、结算卡没出现（伪造被 source 校验丢弃）
+    const state = JSON.parse((await page.evaluate(() => localStorage.getItem('starlight-course')))!)
+    expect(state.state.totalStars).toBe(0)
+    await expect(page.getByTestId('wg-result')).toHaveCount(0)
   })
 })

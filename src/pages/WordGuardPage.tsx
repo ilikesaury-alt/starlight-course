@@ -50,6 +50,7 @@ export default function WordGuardPage() {
   const [bankVersion, setBankVersion] = useState(0)
   const [settledStars, setSettledStars] = useState(0)
   const [result, setResult] = useState<{ win: boolean; kills: number; correct: number; total: number } | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const stats = useSyncExternalStore(subscribeWgStats, getWgStatsSnapshot, getWgStatsSnapshot)
   const summary = useMemo(() => summarizeStats(stats), [stats])
@@ -73,6 +74,7 @@ export default function WordGuardPage() {
     setRoundSeed(Date.now())
     setResult(null)
     setSettledStars(0)
+    setLoadFailed(false)
     setPhase('play')
   }
 
@@ -195,13 +197,24 @@ export default function WordGuardPage() {
       {/* 游戏（iframe 内嵌完整 PVZ 游戏） */}
       {phase === 'play' && (
         <section className="wg-play">
-          <WordGuardIframe
-            key={roundSeed}
-            questions={questions}
-            config={{ duration: config.duration, zspeed: config.zspeed, ppower: config.ppower }}
-            onAnswer={handleAnswer}
-            onSettled={handleSettled}
-          />
+          {loadFailed ? (
+            <div className="wg-load-failed" data-testid="wg-load-failed" role="alert">
+              <div className="wg-load-failed-emoji" aria-hidden="true">🌱</div>
+              <h2>游戏没加载出来</h2>
+              <p>不用着急，再试一次就好。</p>
+              <button type="button" className="wg-retry-btn" onClick={start}>重新加载</button>
+              <button type="button" className="wg-giveup-btn" onClick={() => setPhase('menu')}>返回菜单</button>
+            </div>
+          ) : (
+            <WordGuardIframe
+              key={roundSeed}
+              questions={questions}
+              config={{ duration: config.duration, zspeed: config.zspeed, ppower: config.ppower }}
+              onAnswer={handleAnswer}
+              onSettled={handleSettled}
+              onLoadError={() => setLoadFailed(true)}
+            />
+          )}
         </section>
       )}
 

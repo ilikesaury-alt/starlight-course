@@ -362,9 +362,9 @@ class EduGame {
       const askSpeak = () => {
         try {
           if (window.__WG_INIT__ && window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: 'WG_SPEAK', token: window.__WG_INIT__.token, text: q.speak }, '*');
+            window.parent.postMessage({ type: 'WG_SPEAK', token: window.__WG_INIT__.token, text: q.speak }, window.__WG_INIT__.replyTo || '*');
           }
-        } catch (e) { /* 桥接失败不影响游戏 */ }
+        } catch (e) { console.warn('[WG-BRIDGE] 发音请求失败（不影响游戏）', e); }
       };
       const speakBtn = el('button', 'q-speak-btn', '🔊 再听一遍');
       speakBtn.onclick = askSpeak;
@@ -388,9 +388,9 @@ class EduGame {
           window.parent.postMessage({
             type: 'WG_ANSWER', token: window.__WG_INIT__.token,
             payload: { en: wq ? wq.en : q.kp, zh: wq ? wq.zh : q.text, correct: !!ok, ms: Math.round(secs * 1000) },
-          }, '*');
+          }, window.__WG_INIT__.replyTo || '*');
         }
-      } catch (e) { /* 桥接失败不影响游戏 */ }
+      } catch (e) { console.warn('[WG-BRIDGE] 答题上报失败（不影响游戏）', e); }
       try { onDone(ok); } catch (e) { console.error('答题后续处理异常', e); }
     };
     if (q.input) {
@@ -926,9 +926,9 @@ class EduGame {
         window.parent.postMessage({
           type: 'WG_SETTLED', token: window.__WG_INIT__.token,
           payload: { win: !!win, kills: rep.kills, correct: rep.questions.right, total: rep.questions.total },
-        }, '*');
+        }, window.__WG_INIT__.replyTo || '*');
       }
-    } catch (e) { /* 桥接失败不影响游戏 */ }
+    } catch (e) { console.warn('[WG-BRIDGE] 结算上报失败（不影响游戏）', e); }
     setTimeout(() => { this.destroy(); this.o.onFinish(rep); }, 900);
   }
 

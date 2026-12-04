@@ -3,6 +3,9 @@
  * ============================================ */
 'use strict';
 
+// 科目中文名（结算 / 题库管理共用，避免三处重复字面量）
+const SUBJECT_LABEL = { pinyin: '拼音', english: '英语', math: '数学' };
+
 // ---------------- 屏幕切换 ----------------
 const $ = sel => document.querySelector(sel);
 const $$ = sel => [...document.querySelectorAll(sel)];
@@ -92,7 +95,7 @@ function showResult(rep) {
   const winText = rep.mode === 'battle'
     ? (rep.win === 'p1' ? '🛡 玩家1（植物方）获胜！基地守住了！' : '🧟 玩家2（僵尸方）获胜！攻陷了基地！')
     : (rep.win ? '🎉 挑战成功！你守住了草坪！' : '😢 僵尸吃掉了你的脑子…再试一次！');
-  const subjName = { pinyin: '拼音', english: '英语', math: '数学' }[rep.subject];
+  const subjName = SUBJECT_LABEL[rep.subject];
 
   let html = `<h2>📋 对局报告</h2>
     <p style="font-size:22px;margin:10px 0;"><b>${winText}</b></p>
@@ -127,7 +130,6 @@ segInit('#bank-subject', v => { bankSubject = v; renderBankInfo(); });
 
 function renderBankInfo() {
   const c = QuestionEngine.customCount();
-  const names = { pinyin: '拼音', english: '英语', math: '数学' };
   $('#bank-count').textContent =
     `当前自定义题量：拼音 ${c.pinyin} 条 · 英语 ${c.english} 条 · 数学 ${c.math} 条`;
   const t = BANK_TEMPLATE[bankSubject];
@@ -148,7 +150,7 @@ $('#btn-bank-import').onclick = () => {
     alert('❌ 导入失败：' + e.message);
   }
 };
-function names() { return { pinyin: '拼音', english: '英语', math: '数学' }; }
+function names() { return SUBJECT_LABEL; }
 
 $('#btn-bank-clear').onclick = () => {
   if (confirm('确定清空' + names()[bankSubject] + '的自定义题库吗？')) {
@@ -200,11 +202,17 @@ renderBankInfo();
 show('menu');
 
 // [WG-BRIDGE] 接收 React 父页面注入的课本词库与配置，自动开局。
-// 用 token 校验，忽略无关消息；来源用 '*' 以兼容 Electron file:// 的 null origin。
+// 只认 window.parent 发来的消息（防止别的窗口注入词库）；replyTo 供回信时指定 targetOrigin。
 window.addEventListener('message', function (e) {
+  if (e.source !== window.parent) return;
   const d = e && e.data;
   if (!d || d.type !== 'WG_INIT' || !d.token || !Array.isArray(d.questions) || !d.questions.length) return;
-  window.__WG_INIT__ = { token: d.token, questions: d.questions, answerMode: d.cfg && d.cfg.answerMode };
+  window.__WG_INIT__ = {
+    token: d.token,
+    questions: d.questions,
+    answerMode: d.cfg && d.cfg.answerMode,
+    replyTo: d.replyTo || '*', // 缺省 '*' 兼容旧版调用方 / Electron file://
+  };
   QuestionEngine._wgIdx = 0;
   QuestionEngine.config.subject = 'english';
   CFG.subject = 'english';
@@ -217,4 +225,10 @@ window.addEventListener('message', function (e) {
   }
   try { if (gameInstance) gameInstance.destroy(); } catch (err) { /* 无实例 */ }
   startGame();
+  // 回执：告诉父页桥接已就绪，撤掉加载看门狗
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'WG_READY', token: d.token }, window.__WG_INIT__.replyTo || '*');
+    }
+  } catch (err) { console.warn('[WG-BRIDGE] 就绪回执失败（不影响游戏）', err); }
 });
