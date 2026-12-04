@@ -212,7 +212,7 @@ export function isKokoroReady(): boolean {
   return ttsInstance !== null
 }
 
-/** 读取启用开关（默认开启） */
+/** 读取启用开关（默认关闭，显式 setItem('starlight.kokoro.enabled','1') 才开） */
 export function isKokoroEnabled(): boolean {
   return featureEnabled
 }

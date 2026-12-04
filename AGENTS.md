@@ -107,7 +107,7 @@ npm run electron:build  # 打包 Windows NSIS 安装包（产物在 release/）
   - **空白音频 = 失败**：`playUrl` 把时长 < 200ms 的片段判 `failed`（而非 `onended` 就当成功），否则兜底链会停在静音上、后面所有引擎都不再发声，表现为「点了完全没声音」且无任何报错
   - **整段（按序双引擎）→ 分片（同序双引擎）→ 原生兜底**（`playYoudaoResilient`）；连续拿不到有效音频时熔断 60s，**只跳过有道**（百度与原生照常），避免每句都白等一串必然失败的请求。借道别的引擎出声时结果带 `via`，诊断面板按实际引擎记名
   - **原生合成器是最后一级，必须传 `lastResort: true`**：无视「假死冷却期」每次都真试一次。冷却期只用于省掉空转；若在最后一级照常硬判失败，就会出现「前一句还能响、之后整段静默」
-  - Kokoro 默认开启（`kokoro.ts` 的 `readEnabledFlag()` 返回 `true`）；偶发「模型就绪但推理中途失败 → 回退跨域音频被自动播放策略拦截」时，控制台执行 `localStorage.setItem('starlight.kokoro.enabled','0')` 并刷新即可回到稳定链路
+  - Kokoro **默认关闭**（`kokoro.ts` 的 `readEnabledFlag()` 无开关时返回 `false`；2026-11-12 起，与上面两行一致）。想试神经音色时控制台执行 `localStorage.setItem('starlight.kokoro.enabled','1')` 并刷新；偶发「模型就绪但推理中途失败 → 回退跨域音频被自动播放策略拦截」时设回 `'0'` 即回到稳定链路。预热也已改为**惰性**：首屏不再下载，首次点词时才在后台预热（见 `speakService.ts`），点词即响走云 TTS 不受影响
   - `SpeakButton` 只是 `speakService` 的 UI 封装，**播放逻辑不在组件里**
 - 听写入口 (`/dictation`) 是**难度阶梯**，不是「选玩法」：
   - ① 先认 · 三选一（**默认停在这里**）→ ② 再拼 · 搭积木（链到 `/alphablocks`，虚线框表示「去别处练」）→ ③ 后写 · 听音写词。

@@ -4,7 +4,6 @@ import Layout from '@/components/Layout'
 import SafeBoundary from '@/components/SafeBoundary'
 import AudioDebugPanel from '@/components/AudioDebugPanel'
 import { cancelSpeech } from '@/utils/speak'
-import { warmupKokoro } from '@/utils/engine/kokoro'
 
 // 路由级代码分割:每个页面(含其专属课程数据)按需加载,减小首屏 bundle。
 // 数据文件(如 starlight-book/绘本原文)只被对应页面引用,会随页面 chunk 一起懒加载。
@@ -134,13 +133,10 @@ function RedirectToLessonList() {
 }
 
 export default function App() {
-  // 首屏就开始后台预热 Kokoro（q8 权重 86MB，首次要下载）。
-  // 放在这里而不是等第一次点击：模型的可用性直接决定「点单词有没有声音」，
-  // 等点下去再开始下载，用户会连续点到「未就绪」而误以为功能坏了。
-  useEffect(() => {
-    warmupKokoro()
-  }, [])
-
+  // ⚠️ 不在首屏预热 Kokoro（曾在这里 warmupKokoro()）。原因：
+  //   默认关闭时它立刻早退（零开销），但 opt-in 用户会在「还没发音」时就下载 86MB 权重；
+  //   而 speakService.ts 在「首次点词且模型未就绪」时已会 warmupKokoro()——本次走云 TTS
+  //   1~3s 出声、下载后台并行，第二次点击即命中。删这里不影响「点词即响」，别再加回来。
   return (
     <Router>
       <Layout>
