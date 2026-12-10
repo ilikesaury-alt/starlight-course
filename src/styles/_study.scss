@@ -1043,7 +1043,10 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  font-size: var(--fs-sm);
+  // PACE §3.2：孩子要能轻松点掉释义弹层，命中区 ≥44px（此前仅 13px 字）。
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 18px;
 }
 .tt-legend {
   display: flex;
