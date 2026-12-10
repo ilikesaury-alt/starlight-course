@@ -138,9 +138,10 @@
 | P0-3 | `WordGuardPage.tsx`：词库读取从 render 移进 `useMemo([bankVersion])`，`pool` 依赖改为稳定的 `customBank`，去掉豁免 | lint 无新增 warning；其余 12 处豁免保留（机械补依赖会造成重复播种 / 重复朗读） |
 | 文档 | 新增 `docs/INDEX.md`；`AGENTS.md` 三处通配路径改为可机器校验的真实路径 | 路径校验从 3 处缺失降到 0 |
 
-**验证**：`npm run check` ✅、`npm run lint` ✅、`npm test` 70 文件 / 697 用例 ✅、`PW_TEST=1 npx playwright test` **189 passed / 4 skipped** ✅（4 条 skip 为原本禁用的跟读区）。
+**追加批次（同日完成）**：补了 15 条高风险单测 —— `SmartReview.test.tsx` 把 5 处过时的"等加载态"等待改为"立即可用"断言，并新增词表未到时的词典兜底用例；`ConfirmDialog.test.tsx` 钉死取消/确认/遮罩/内部点击的分流（破坏性操作最后一道门）；`useSettleQuiz.test.tsx` 钉死 SRS 去重、restart 重置、星规与错题释义兜底。
+
+**最终验证**：`npm run check` ✅、`npm run lint` ✅、`npm test` **72 文件 / 712 用例** ✅、`PW_TEST=1 npx playwright test` **189 passed / 4 skipped** ✅（4 条 skip 为原本禁用的跟读区）。
 
 **未做项及理由**：
 - P1-1 shuffle：复核发现已统一，唯一不同的 `EngMatchPairs` 是刻意的确定性重排，合并是回归。
 - P1-2 静态下一课索引：复测发现课程数据已进入首屏 entry chunk（381KB 的 `index-*.js` 里含 `chineseUnits` / `eng3aUnits` / `flyGuyStories`），再做一份静态索引省不下网络字节，只增加维护成本。
-- 补 hooks 单测：现有 17 个 e2e spec 已覆盖关键交互；为 `useNextLesson` / `useSettleQuiz` 单造 jsdom 测试的脆弱性高于收益，留作独立任务而非本次打磨。
