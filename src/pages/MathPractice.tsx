@@ -392,6 +392,22 @@ export default function MathPractice() {
                   </button>
                 )}
               </div>
+              {/* 屏幕数字键盘：8 岁孩子不用敲实体键盘也能填得数（与输入框双向同步） */}
+              {!stepDone && (
+                <div className="mp-keypad" data-testid="mp-keypad">
+                  {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0'].map((k) => (
+                    <button
+                      type="button"
+                      key={k}
+                      className="mp-key"
+                      aria-label={k === '⌫' ? '删除一位' : k}
+                      onClick={() => setInput((prev) => k === '⌫' ? prev.slice(0, -1) : prev + k)}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+              )}
               {stepDone && (
                 <div className={`mp-feedback ${stepCorrect ? 'is-ok' : 'is-no'}`} role="status">
                   <span className="mp-fb-line">

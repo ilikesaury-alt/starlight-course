@@ -362,6 +362,29 @@
       color: var(--mp-hue);
     }
   }
+  // 屏幕数字键盘：8 岁孩子用鼠标/触屏点选填得数，不依赖实体键盘。
+  // 每键 ≥44px（PACE §3.2），3 列网格；与上面的输入框双向同步。
+  .mp-keypad {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-width: 260px;
+    margin: 12px auto 0;
+  }
+  .mp-key {
+    min-height: 48px;
+    min-width: 48px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-md);
+    background: var(--card);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.12s ease;
+    &:active { transform: scale(0.94); background: var(--mp-soft, var(--bg-2)); }
+  }
 
   // ---------- 反馈 / 解析 ----------
   .mp-feedback {
