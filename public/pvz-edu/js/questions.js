@@ -204,11 +204,17 @@ const QuestionEngine = {
       window.__WG_LAST__ = q; // 供 _askSolo 上报 en/zh
       const type = q.type || 'choice-en';
       const base = { sub: '课本单词', kp: q.en };
-      // 自然拼读：音数+分段提示，输入拼写
+      // 自然拼读：React 侧预切好音块，这里透传给 game.js 做「点选拼接」（孩子不懂键盘）。
+      // 保留 input:true 走原有 finish/上报链路；game.js 见 segments 会换成音块 UI。
       if (type === 'phonics') {
+        const segs = Array.isArray(q.segments) ? q.segments : [];
         return Object.assign(base, {
           text: `「 ${q.zh} 」是怎么拼的？`,
           options: null, answer: String(q.en), tip: q.tip || '', input: true,
+          segments: segs,
+          soundCount: q.soundCount || 0,
+          // 只有带音块才走点选；老题目/数学题仍走输入框或小键盘
+          blocksMode: segs.length > 0 && q.phonicsMode === 'blocks',
         });
       }
       // 句型填空：空格句型 + 整句中文提示，四选一

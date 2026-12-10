@@ -207,6 +207,31 @@ b { color: #d35400; }
 .fb-ok { color: #2e7d32; font-weight: bold; }
 .fb-no { color: #c62828; font-weight: bold; }
 
+/* 自然拼读：点选音块拼接（孩子不用键盘） */
+.q-slots { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0; min-height: 54px; }
+.q-slot {
+  min-width: 48px; min-height: 48px; padding: 6px 10px; font-size: 22px; font-weight: bold;
+  background: #fff; border: 3px dashed #bdbdbd; border-radius: 12px; color: #333; cursor: pointer;
+}
+.q-slot.is-filled { border-style: solid; border-color: #43a047; background: #e8f5e9; }
+.q-segs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 8px; }
+.q-seg {
+  min-width: 48px; min-height: 48px; padding: 8px 16px; font-size: 22px; font-weight: bold;
+  background: #fffde7; border: 3px solid #8d6e63; border-radius: 12px; color: #333; cursor: pointer;
+}
+.q-seg:active { transform: scale(0.94); }
+.q-seg.is-used { opacity: .35; pointer-events: none; }
+/* 音块按自然拼读分级着色（与 Alphablocks 的 ab-k-* 口径一致） */
+.q-seg--team { background: #fff3e0; border-color: #fb8c00; }   /* 字母小队 sh/ch/ai… */
+.q-seg--blend { background: #e8f5e9; border-color: #43a047; }  /* 手拉手 st/bl… */
+.q-seg--double { background: #e0f7fa; border-color: #00838f; } /* 双写 ll/ss… */
+.q-seg--magic-vowel { background: #fce4ec; border-color: #c2185b; }/* 长元音 */
+.q-seg--magic-e { background: #f3e5f5; border-color: #8e24aa; }/* 魔法E */
+.q-seg--silent { background: #eceff1; border-color: #90a4ae; } /* 不发音 */
+.q-seg--decoy { background: #fafafa; border-color: #bdbdbd; }
+.q-seg.shake { animation: qseg-shake .3s ease; }
+@keyframes qseg-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
 /* 提示横幅 */
 .banner {
   position: absolute; top: 60px; left: 50%; transform: translateX(-50%);

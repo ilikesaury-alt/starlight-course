@@ -48,6 +48,25 @@ async function seed(page: import('@playwright/test').Page, grade = 'g6', viewMod
   await page.reload()
 }
 
+/**
+ * 拼读题（音块）作答：从 .q-tip 的「👂 N 个音：C · A · T」解析出正确音块序列，
+ * 依次点击对应 .q-seg，再提交。仅用于清掉当前题继续找目标题型，不单独断言对错。
+ */
+async function answerBlocks(frame: import('@playwright/test').FrameLocator): Promise<boolean> {
+  if (!(await frame.locator('.q-seg').count())) return false
+  const tip = await frame.locator('.q-tip').first().textContent().catch(() => '') || ''
+  const hint = tip.split('：').pop() || ''
+  const blocks = hint.split('·').map((s) => s.trim().toLowerCase()).filter(Boolean)
+  if (!blocks.length) return false
+  for (const text of blocks) {
+    const seg = frame.locator('.q-seg:not(.is-used)').filter({ hasText: new RegExp(`^${text}$`, 'i') }).first()
+    if (!(await seg.count())) return false
+    await seg.click({ timeout: 1500, force: true }).catch(() => {})
+  }
+  await frame.locator('.q-btn').first().click({ timeout: 1500, force: true }).catch(() => {})
+  return true
+}
+
 test.describe('单词守卫战 5.0', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
@@ -107,6 +126,8 @@ test.describe('单词守卫战 5.0', () => {
       if (await frame.locator('.q-opt').count() > 0) {
         await frame.locator('.q-opt').first().click({ timeout: 1500, force: true })
         answered = true
+      } else if (await answerBlocks(frame)) {
+        answered = true
       } else if (await frame.locator('.q-input').count() > 0) {
         await frame.locator('.q-input').fill('pen')
         await frame.locator('.q-btn').first().click({ timeout: 1500, force: true }).catch(() => {})
@@ -144,6 +165,8 @@ test.describe('单词守卫战 5.0', () => {
       if (await frame.locator('.q-opt').count() > 0) {
         await frame.locator('.q-opt').first().click({ timeout: 1500, force: true }).catch(() => {})
         answered = true
+      } else if (await answerBlocks(frame)) {
+        answered = true
       } else if (await frame.locator('.q-input').count() > 0) {
         await frame.locator('.q-input').fill('cat')
         await frame.locator('.q-btn').first().click({ timeout: 1500, force: true }).catch(() => {})
@@ -177,6 +200,7 @@ test.describe('单词守卫战 5.0', () => {
       if (!speakSeen) {
         // 答掉当前题继续
         if (await frame.locator('.q-opt').count() > 0) await frame.locator('.q-opt').first().click({ timeout: 1500, force: true }).catch(() => {})
+        else if (await answerBlocks(frame)) { /* 音块题已答 */ }
         else if (await frame.locator('.q-input').count() > 0) {
           await frame.locator('.q-input').fill('cat')
           await frame.locator('.q-btn').first().click({ timeout: 1500, force: true }).catch(() => {})
@@ -246,5 +270,53 @@ test.describe('单词守卫战 5.0', () => {
     const state = JSON.parse((await page.evaluate(() => localStorage.getItem('starlight-course')))!)
     expect(state.state.totalStars).toBe(0)
     await expect(page.getByTestId('wg-result')).toHaveCount(0)
+  })
+
+  test('W9 拼读题用音块点选拼接，不用键盘也能答', async ({ page }) => {
+    await seed(page, 'g6') // 高年级拼读题占比高
+    await page.goto(GAME)
+    await page.locator('[data-testid="wg-mode-solo"]').click()
+    await page.getByRole('button', { name: /开始守卫/ }).click()
+    const frame = page.frameLocator('iframe.wg-iframe')
+    await expect(frame.locator('.grid-cell').first()).toBeVisible({ timeout: 15_000 })
+
+    // 循环种植物直到弹出音块题（.q-seg），最多 20 次
+    let found = false
+    for (let i = 0; i < 20 && !found; i++) {
+      const card = frame.locator('.plant-card:not(.shovel)').nth(i % 3)
+      if (!(await card.isEnabled().catch(() => false))) continue
+      await card.click({ timeout: 1500 }).catch(() => {})
+      await frame.locator('.grid-cell').nth(3 + (i * 5) % 36).click({ force: true, timeout: 1500 }).catch(() => {})
+      found = await frame.locator('.q-seg').first().isVisible().catch(() => false)
+      if (!found) {
+        // 清掉其它题型继续找
+        if (await frame.locator('.q-opt').count() > 0) await frame.locator('.q-opt').first().click({ timeout: 1500, force: true }).catch(() => {})
+        else await answerBlocks(frame)
+        await page.waitForTimeout(200)
+      }
+    }
+    expect(found, '应出现至少一道音块拼读题').toBe(true)
+
+    // 结构：槽位数 = 音块答案数；候选块 = 答案块 + 干扰块（候选多于槽位）
+    const slotCount = await frame.locator('.q-slot').count()
+    const segCount = await frame.locator('.q-seg').count()
+    expect(slotCount).toBeGreaterThan(0)
+    expect(segCount).toBeGreaterThan(slotCount) // 有干扰块
+
+    // 按音数提示依次点选，槽位逐个亮起
+    const tip = await frame.locator('.q-tip').first().textContent() || ''
+    const blocks = (tip.split('：').pop() || '').split('·').map((s) => s.trim().toLowerCase()).filter(Boolean)
+    expect(blocks).toHaveLength(slotCount)
+    for (let i = 0; i < blocks.length; i++) {
+      const seg = frame.locator('.q-seg:not(.is-used)').filter({ hasText: new RegExp(`^${blocks[i]}$`, 'i') }).first()
+      await seg.click({ timeout: 1500, force: true })
+      await expect(frame.locator('.q-slot.is-filled')).toHaveCount(i + 1)
+    }
+    // 提交后本题消失，统计回流落盘
+    await frame.locator('.q-btn').first().click({ timeout: 1500, force: true })
+    await expect.poll(
+      async () => await page.evaluate(() => localStorage.getItem('starlight-wordguard-stats')),
+      { timeout: 6000 },
+    ).not.toBeNull()
   })
 })

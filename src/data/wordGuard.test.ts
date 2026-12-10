@@ -101,6 +101,23 @@ describe('buildRound · 四种题型', () => {
     }
   })
 
+  it('拼读题带音块字段：segments 拼回原词、soundCount 等于 sounds 之和', () => {
+    // 出题按 seed 随机，扫几个 seed 一定找得到 phonics 题
+    let phonics: ReturnType<typeof buildRound>[number] | undefined
+    for (let seed = 1; seed <= 20 && !phonics; seed++) {
+      phonics = buildRound(pool, seed, 40, 'g6').find((q) => q.type === 'phonics')
+    }
+    expect(phonics, '应能找到至少一道拼读题').toBeTruthy()
+    expect(phonics!.phonicsMode).toBe('blocks')
+    expect(phonics!.segments!.length).toBeGreaterThan(0)
+    // 音块 text 拼起来必须 === 原词（低年级拼写判定依赖这个不变量）
+    expect(phonics!.segments!.map((s) => s.text).join('')).toBe(phonics!.en)
+    expect(phonics!.soundCount).toBe(phonics!.segments!.reduce((n, s) => n + s.sounds, 0))
+    for (const s of phonics!.segments!) {
+      expect(typeof s.kind).toBe('string') // iframe 按 kind 配色
+    }
+  })
+
   it('句型题带 pattern 与整句中文提示', () => {
     const qs = buildRound(pool, 21, 40, 'g6')
     const frames = qs.filter((q) => q.type === 'frame')

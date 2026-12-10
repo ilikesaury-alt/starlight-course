@@ -71,6 +71,12 @@ export interface WordGuardQuestion {
   pattern?: string
   /** 答题回流用的中文说明（frame 题=整句中文，缺省用 zh） */
   zhOut?: string
+  /** 拼读题：用音块点选拼接代替键盘输入（孩子不懂键盘） */
+  phonicsMode?: 'blocks'
+  /** 拼读题：自然拼读切分出的音块（text 拼起来 === en 的字母序列） */
+  segments?: { text: string; kind: string; sounds: number }[]
+  /** 拼读题：音数（= segments 的 sounds 之和，注意 ≠ 块数） */
+  soundCount?: number
 }
 
 /** 已学词不足这个数就用前两个单元补足，保证一局有足够干扰项 */
@@ -302,6 +308,11 @@ export function buildRound(
         en: word.en, zh: word.zh, emoji: word.emoji,
         options: options.map((o) => o.en), answer, type: 'phonics',
         tip: `👂 ${soundCount} 个音：${hint}`,
+        // 把音块随题目传给 iframe：孩子点选音块拼接，不用键盘。
+        // 音素口径以 phonics.ts 为唯一真源，iframe 不移植第二份规则。
+        phonicsMode: 'blocks',
+        segments: segs.map((s) => ({ text: s.text, kind: s.kind, sounds: s.sounds })),
+        soundCount,
       }
     }
 

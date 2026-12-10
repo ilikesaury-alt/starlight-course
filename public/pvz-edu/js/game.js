@@ -393,7 +393,10 @@ class EduGame {
       } catch (e) { console.warn('[WG-BRIDGE] 答题上报失败（不影响游戏）', e); }
       try { onDone(ok); } catch (e) { console.error('答题后续处理异常', e); }
     };
-    if (q.input) {
+    if (q.input && q.blocksMode && q.segments && q.segments.length) {
+      // 自然拼读：点选音块拼接（孩子不懂键盘）。判定/上报仍走下面共用的 finish。
+      this._askBlocks(opts, q, finish);
+    } else if (q.input) {
       const inp = el('input', 'q-input'); inp.placeholder = '请输入答案';
       const btn = el('button', 'q-btn', '提交');
       const fb = el('div', 'q-feedback');
@@ -439,6 +442,93 @@ class EduGame {
     }
     box.appendChild(opts);
     m.appendChild(box);
+  }
+
+  /**
+   * 自然拼读题：点选音块按序拼接（孩子不懂键盘）。
+   * 音块由 React 侧 phonemeSegments 预切并随题目传入，这里只做 UI 与「按位置」判定。
+   * 判定借鉴 Alphablocks：needed = answerSegs[placed.length]，且 usedPoolIdx 防同一块被重复用
+   *（tight=t|igh|t、nine=n|i|n|e 有重复块，只比文本会让乱序点中也算对）。
+   */
+  _askBlocks(opts, q, finish) {
+    const answerSegs = q.segments;
+    // 干扰音块：从常见音块池取，排除与答案块同形的，避免"多个块都能填同一格"
+    const DECOYS = ['sh', 'ch', 'th', 'ai', 'ee', 'igh', 'ar', 'er', 'oo', 'st', 'nd', 'bl', 'ing', 'ow'];
+    const answerTexts = answerSegs.map(s => String(s.text).toLowerCase());
+    const pool = DECOYS.filter(d => !answerTexts.includes(d));
+    const decoyCount = Math.min(2 + (answerSegs.length >= 4 ? 1 : 0), pool.length);
+    const decoys = QuestionEngine._shuffle(pool).slice(0, decoyCount).map(t => ({ text: t, kind: 'decoy', sounds: 1 }));
+    // 候选 = 答案块 + 干扰块，真洗牌（同词固定一批候选，避免重渲染换位置）
+    const candidates = QuestionEngine._shuffle(answerSegs.concat(decoys));
+    const used = new Set(); // 已放入槽位的候选下标
+    let placed = []; // 已放入的候选下标（按点击顺序）
+
+    const slots = el('div', 'q-slots');
+    const segs = el('div', 'q-segs');
+    const fb = el('div', 'q-feedback');
+    const btn = el('button', 'q-btn', '提交');
+
+    const renderSlots = () => {
+      slots.innerHTML = '';
+      answerSegs.forEach((_, i) => {
+        const slot = el('button', 'q-slot');
+        if (i < placed.length) {
+          const c = candidates[placed[i]];
+          slot.textContent = c.text;
+          slot.classList.add('is-filled');
+        }
+        slot.onclick = () => {
+          if (i >= placed.length) return; // 空格不可点
+          const idx = placed.splice(i, 1)[0];
+          used.delete(idx);
+          renderSlots();
+          renderSegs();
+        };
+        slots.appendChild(slot);
+      });
+    };
+
+    const renderSegs = () => {
+      segs.innerHTML = '';
+      candidates.forEach((c, idx) => {
+        const b = el('button', 'q-seg q-seg--' + (c.kind || 'letter'), c.text);
+        if (used.has(idx)) b.classList.add('is-used');
+        b.onclick = () => {
+          if (used.has(idx)) return; // 已用块不可再点
+          const needed = answerSegs[placed.length];
+          // 按位置判定：只收"下一个所需音块"，且同一候选块不能重复用
+          if (needed && String(needed.text).toLowerCase() === String(c.text).toLowerCase()) {
+            used.add(idx);
+            placed.push(idx);
+            renderSlots();
+            renderSegs();
+          } else {
+            // 点错不惩罚，只给一次轻抖提示
+            b.classList.remove('shake');
+            void b.offsetWidth;
+            b.classList.add('shake');
+          }
+        };
+        segs.appendChild(b);
+      });
+    };
+
+    const submit = () => {
+      if (placed.length !== answerSegs.length) {
+        fb.innerHTML = '<span class="fb-no">还差几个音块没拼好，再试试～</span>';
+        return;
+      }
+      const spelled = placed.map(i => candidates[i].text).join('');
+      const ok = this._eqAnswer(spelled, q.answer);
+      fb.innerHTML = ok ? '<span class="fb-ok">✅ 拼对啦，太棒了！</span>' : `<span class="fb-no">❌ 正确答案是：${q.answer}</span>`;
+      SFX[ok ? 'correct' : 'wrong']();
+      setTimeout(() => finish(ok), ok ? 600 : 1400);
+    };
+
+    btn.onclick = submit;
+    renderSlots();
+    renderSegs();
+    opts.append(slots, segs, btn, fb);
   }
 
   _eqAnswer(a, b) {
