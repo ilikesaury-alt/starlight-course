@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import SpeakButton from '../components/SpeakButton'
 import FcWord from '../components/FcWord'
@@ -6,9 +6,9 @@ import SafeBoundary from '../components/SafeBoundary'
 import ModuleFilterChips, { type ModuleFilter } from '../components/ModuleFilterChips'
 import SentenceReader from '../components/SentenceReader'
 import { fillFrame } from '../data/sentenceFrame'
-import { modules, STARLIGHT_THEME } from '../data/starlight'
+import { STARLIGHT_THEME } from '../data/starlight'
 import { parseSeriesLessonKey } from '../data/starlightSeries'
-import { MODULE_LIST, type ModuleId } from '../data/modules'
+import { MODULES, type ModuleId } from '../data/modules'
 import { useCourseStore } from '../store/useCourseStore'
 import { boxLabel, boxEmoji, type SrsCard } from '../data/srs'
 import { speakText } from '../utils/speak'
@@ -17,84 +17,59 @@ import { moduleThemeVars } from '../utils/theme'
 import { quizStars, isPassed } from '../utils/stars'
 import { mixReviewQueue } from '../utils/reviewQueue'
 import { DAILY_REVIEW_CAP } from '../data/dailyPlan'
+import { lookupZh, wordBase } from '../utils/bookDict'
 
-// 建一份 en → 内容元信息的索引,供卡片渲染时取 emoji/zh/ipa（单词和句型都索引）。
-// 故事类模块词表经 load() 动态加载,因此索引为异步构建;组件在 ready 前不进入会话。
+// en → 内容元信息，供卡片渲染与错题本取 emoji / 中文。
+// ⚠️ 旧实现在模块加载时把六个模块的词表全量下载并建索引（实测 16 个 chunk / 1.4MB raw JS），
+// 还让孩子等最多 8 秒。现在按卡片所属模块懒加载：只碰正在复习的模块，
+// 且卡片渲染有 bookDict 即时兜底 —— 词表没到也能翻面、能作答。
 interface ContentMeta {
   en: string
   zh: string
   emoji?: string
   ipa?: string
+  hint?: string
   from: string
   type: 'word' | 'sentence'
-  hint?: string
 }
-let contentIndex: Record<string, ContentMeta> = {}
-// 失败时降级为空索引(卡片缺释义仍可复习),不让 Promise 变成 unhandled rejection
-const contentIndexReady = (async () => {
-  const idx: Record<string, ContentMeta> = {}
-  try {
-    // 五个模块的单词（含故事类,故事词表按需下载）
-    for (const m of MODULE_LIST) {
-      const { items, getWords } = await m.load()
-      for (const it of items) {
-        for (const w of getWords(it.id)) {
-          if (!idx[w.en]) {
-            idx[w.en] = {
-              en: w.en,
-              zh: w.zh,
-              emoji: w.emoji,
-              from: `${m.labelZh} · ${it.title || it.id}`,
-              type: 'word',
+type MetaIndex = Record<string, ContentMeta>
+
+const metaCache = new Map<ModuleId, Promise<MetaIndex>>()
+
+/** 加载并缓存单个模块的词表索引；失败会释放缓存以便下次重试。 */
+function loadModuleMeta(id: ModuleId): Promise<MetaIndex> {
+  const cached = metaCache.get(id)
+  if (cached) return cached
+  const meta = MODULES[id]
+  const task = meta
+    ? meta
+        .load()
+        .then(({ items, getWords }) => {
+          const idx: MetaIndex = {}
+          for (const it of items) {
+            for (const w of getWords(it.id)) {
+              if (!idx[w.en]) {
+                idx[w.en] = {
+                  en: w.en,
+                  zh: w.zh,
+                  emoji: w.emoji,
+                  from: `${meta.labelZh} · ${it.title || it.id}`,
+                  type: 'word',
+                }
+              }
             }
           }
-        }
-      }
-    }
-    // Starlight 句型也加入索引（预备级静态 + 第一册按需加载，两册的句子都要能查到释义）
-    const { modules1 } = await import('@/data/starlight1')
-    for (const m of [...modules, ...modules1]) {
-      for (const l of m.lessons) {
-        for (const s of l.sentences) {
-          if (!idx[s.en]) {
-            idx[s.en] = {
-              en: s.en,
-              zh: s.zh,
-              from: `${m.title} · L${l.id}`,
-              type: 'sentence',
-              hint: s.hint,
-            }
-          }
-        }
-      }
-    }
-    // 本地拓展词（老师课上录的 + 按主题自动填充的）同样会生成 SRS 卡片，
-    // 必须一并进索引：否则这些卡片在复习页查不到释义，渲染不出卡片正文，
-    // 「翻面/记得/忘了」会恒为 disabled —— 孩子直接卡死在这一张，只能刷新。
-    // key 形如 `${moduleId}-${lessonId}`（与 LessonPreview 的 lessonKey 一致）。
-    const extensions = useCourseStore.getState().starlightExtensions ?? {}
-    for (const [lessonKey, list] of Object.entries(extensions)) {
-      // key 形如 `${单元}-${课}`（预备级）或 `s1-${单元}-${课}`（第一册）——
-      // 单元号在两册之间重复，必须连册一起解析，否则会挂到另一册的单元标题上
-      const parsed = parseSeriesLessonKey(lessonKey)
-      const mod = parsed
-        ? parsed.level === 'starlight1'
-          ? modules1.find((x) => x.id === parsed.unitId)
-          : modules.find((x) => x.id === parsed.unitId)
-        : undefined
-      const from = `课堂拓展词 · ${mod?.titleZh ?? mod?.title ?? `M${parsed?.unitId ?? '?'}`} L${parsed?.lessonId ?? '?'}`
-      for (const w of list) {
-        if (!w?.en) continue
-        if (!idx[w.en]) {
-          idx[w.en] = { en: w.en, zh: w.zh, emoji: w.emoji, from, type: 'word' }
-        }
-      }
-    }
-    contentIndex = idx
-  } catch {
-    console.error('[SmartReview] 内容索引构建失败,降级为空索引')
-  }
-})()
+          return idx
+        })
+        .catch((e) => {
+          console.warn('[SmartReview] 模块词表加载失败，改用词典兜底', id, e)
+          metaCache.delete(id)
+          return {}
+        })
+    : Promise.resolve({})
+  metaCache.set(id, task)
+  return task
+}
 
 interface SessionStats {
   correct: number
@@ -125,28 +100,50 @@ export default function SmartReview() {
   const [done, setDone] = useState(false)
   // 防连点:同一张卡在一次渲染周期内只结算一次,避免儿童快速双击导致 SRS 重复调度/进度跳两格
   const answeredRef = useRef(false)
-  // 内容索引(含故事词表动态下载)就绪前不进入会话,避免卡片缺中文释义
-  const [metaReady, setMetaReady] = useState(false)
-  useEffect(() => {
-    let cancelled = false
-    // 兜底超时:词表动态下载挂死/失败时也能进入会话(降级为无释义卡片),避免永久卡加载
-    const timer = setTimeout(() => {
-      if (!cancelled) setMetaReady(true)
-    }, 8000)
-    contentIndexReady.finally(() => {
-      if (cancelled) return
-      clearTimeout(timer)
-      setMetaReady(true)
-    })
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [])
-
   const total = queue.length
   const cur = queue[idx]
   const mcStyle = moduleThemeVars(STARLIGHT_THEME)
+
+  // 只为当前卡所属模块加载词表；故事卡不会替主课卡白下 378KB 词表。
+  const metaModule: ModuleId = cur?.modules[0] ?? (filter !== 'all' ? filter : 'starlight')
+  const [moduleMeta, setModuleMeta] = useState<MetaIndex>({})
+  useEffect(() => {
+    let alive = true
+    loadModuleMeta(metaModule).then((m) => {
+      if (alive) setModuleMeta(m)
+    })
+    return () => {
+      alive = false
+    }
+  }, [metaModule])
+
+  // 拓展词卡不在教材词表里：直接从 store 建轻量索引（数据量小、同步可得）。
+  const starlightExtensions = useCourseStore((s) => s.starlightExtensions)
+  const extensionMeta = useMemo<MetaIndex>(() => {
+    const idx: MetaIndex = {}
+    for (const [lessonKey, list] of Object.entries(starlightExtensions ?? {})) {
+      const parsed = parseSeriesLessonKey(lessonKey)
+      const from = `课堂拓展词 · ${parsed?.level === 'starlight1' ? '第一册' : '主课'} L${parsed?.lessonId ?? '?'}`
+      for (const w of list) {
+        if (w?.en && !idx[w.en]) {
+          idx[w.en] = { en: w.en, zh: w.zh, emoji: w.emoji, from, type: 'word' }
+        }
+      }
+    }
+    return idx
+  }, [starlightExtensions])
+
+  /** 词表未到 / 历史遗留词：用已有词典即时兜底，保证卡片立即可用。 */
+  const metaOf = (en: string): ContentMeta => {
+    const hit = moduleMeta[en] ?? extensionMeta[en]
+    if (hit) return hit
+    return {
+      en,
+      zh: lookupZh(wordBase(en)) ?? '',
+      from: MODULES[metaModule]?.labelZh ?? '课堂收录',
+      type: 'word',
+    }
+  }
 
   // 「去预习」按钮按当前筛选模块跳到对应课程首页,避免语文/故事卡片误跳 Starlight
   const previewTo =
@@ -223,26 +220,6 @@ export default function SmartReview() {
           </div>
         </SafeBoundary>
 
-        <div className="page-nav">
-          <Link to="/" className="back-link">← 返回首页</Link>
-        </div>
-      </div>
-    )
-  }
-
-  // 有卡要翻时才等索引就绪（卡片要靠索引拿中文释义）
-  if (!metaReady) {
-    return (
-      <div className="page smart-review review-sheet" style={mcStyle}>
-        <div className="page-head" style={mcStyle}>
-          <div className="page-kicker">智能复习</div>
-          <h1 className="page-title">今日复习</h1>
-        </div>
-        <SafeBoundary label="智能复习">
-          <div className="smart-empty">
-            <h2 className="smart-empty-title">正在准备复习内容…</h2>
-          </div>
-        </SafeBoundary>
         <div className="page-nav">
           <Link to="/" className="back-link">← 返回首页</Link>
         </div>
@@ -330,7 +307,8 @@ export default function SmartReview() {
     answeredRef.current = true
     recordReview(cur.en, correct, curModule)
     // 答错自动加入错题本,答对则从错题本移除(已确认掌握)
-    const w = contentIndex[cur.en]
+    // 句型卡不走词卡式错题本（key 是 frame:<id>，没有词条中文），与旧行为保持一致。
+    const w = cur.kind === 'sentence' ? undefined : metaOf(cur.en)
     const newWrong = !correct && w
       ? [...session.wrongWords, { en: w.en, zh: w.zh, emoji: w.emoji ?? '❓', from: w.from }]
       : session.wrongWords
@@ -360,9 +338,7 @@ export default function SmartReview() {
   const boxInfo = cur ? `${boxEmoji(cur.box)} ${boxLabel(cur.box)} · 盒 ${cur.box}` : ''
   // 队列是 SRS 卡的快照，内容索引未必覆盖每一张（自定义/历史遗留词），
   // 缺索引时用最小可用的元信息兜底，保证卡片能渲染、能翻面、能作答。
-  const remainMeta: ContentMeta | undefined = cur
-    ? contentIndex[cur.en] ?? { en: cur.en, zh: '', from: '课堂收录', type: 'word' }
-    : undefined
+  const remainMeta: ContentMeta | undefined = cur ? metaOf(cur.en) : undefined
   // 句子框架卡：内容索引里没有（键为 frame:<id>），改由卡片自带的 frame 渲染
   const frameCard = cur?.kind === 'sentence' && cur.frame ? cur.frame : null
   const frameSentence = frameCard

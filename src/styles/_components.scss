@@ -34,9 +34,12 @@
   border-bottom: 1px solid var(--line);
 }
 
+// 孩子主路径的点击/触摸目标不小于 44px（与 .btn / 点词弹层关闭按钮同一契约）。
+// 视觉尺寸不变的地方只抬高命中区，避免挤压既有卡片高度契约。
 .brand {
   display: flex;
   align-items: center;
+  min-height: 44px;
   gap: 9px;
   font-weight: 800;
   font-size: 17px;
@@ -66,7 +69,7 @@
   gap: 5px;
   flex-shrink: 0;
   padding: 6px 11px;
-  min-height: 32px;
+  min-height: 44px;
   font-family: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -104,6 +107,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 44px;
   padding: 7px 12px;
   border-radius: var(--r-md);
   font-size: var(--fs-md);
@@ -226,7 +230,9 @@
   text-decoration: none;
   padding: 4px 6px;
   border-radius: var(--r-sm);
-  min-height: 36px;
+  min-width: 44px;
+  justify-content: center;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   &:active { background: var(--mc-soft, var(--brand-soft)); }
@@ -265,6 +271,7 @@
 // 返回链接（与 .btn 同高同圆角，柔和主题色）
 .back-link {
   @include btn-base;
+  min-height: 44px;
   padding: 13px 20px;
   background: var(--mc-soft, var(--brand-soft));
   color: var(--brand-deep);
@@ -508,7 +515,7 @@
   font-size: var(--fs-sm);
   font-weight: 700;
   padding: 6px 14px;
-  min-height: 40px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

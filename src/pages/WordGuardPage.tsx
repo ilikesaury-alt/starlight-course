@@ -54,11 +54,15 @@ export default function WordGuardPage() {
 
   const stats = useSyncExternalStore(subscribeWgStats, getWgStatsSnapshot, getWgStatsSnapshot)
   const summary = useMemo(() => summarizeStats(stats), [stats])
-  const customBank = readCustomBank()
+  // 词库是 localStorage 数据：只在挂载与家长改库（bankVersion）时读一次，
+  // 不在每次渲染里同步 JSON.parse；把版本变化转成 stable 的 customBank 引用。
+  const customBank = useMemo(() => {
+    void bankVersion // 家长改库后版本号递增 → 重读一次 localStorage
+    return readCustomBank()
+  }, [bankVersion])
   const pool = useMemo(
     () => mergedPool(collectSourceWords(source, unit, lessonCompleted, completedEng3a), customBank),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [source, unit, lessonCompleted, completedEng3a, bankVersion],
+    [source, unit, lessonCompleted, completedEng3a, customBank],
   )
   // 一局固定 40 题：四种题型按年级比例混合，seed 每局变化 → 题目不同
   const questions = useMemo(

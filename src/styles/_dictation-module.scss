@@ -232,6 +232,7 @@
     background: var(--card);
     border: 1px solid var(--line-2);
     border-radius: var(--r-md);
+    min-height: 44px;
     padding: 7px 12px;
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
@@ -253,7 +254,7 @@
     border: 0;
     border-right: 1px solid var(--line-2);
     padding: 8px 14px;
-    min-height: 40px;
+    min-height: 44px;
     cursor: pointer;
     &:last-child { border-right: 0; }
     &.active { background: var(--mc-soft); color: var(--brand-deep); font-weight: 700; }
