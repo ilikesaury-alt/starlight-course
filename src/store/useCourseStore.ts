@@ -1,14 +1,15 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { type SrsCard, dayStamp } from '../data/srs'
-import { MODULE_LIST, type ModuleId } from '../data/modules'
+import type { ModuleId } from '../data/modules'
 import {
   type ActivityLog,
   type ActivityKind,
   normalizeActivityLog,
 } from '../data/activityLog'
 import { DEFAULT_GRADE, normalizeGrade, type GradeId } from '../data/grades'
-import { modules as starlightModules, type Word } from '../data/starlight'
+import type { Word } from '../data/starlight'
+import { STARLIGHT_LESSON_IDS } from '../data/lessonIndex'
 import type { SentenceFrame } from '../data/sentenceFrame'
 import { migrateFromLeitner } from '../data/fsrsScheduler'
 import type { ExtWord } from '../data/extensionTopics'
@@ -24,12 +25,9 @@ import { createWrongWordsSlice } from './slices/wrongWordsSlice'
 import { createSrsSlice } from './slices/srsSlice'
 import { createExtensionsSlice } from './slices/extensionsSlice'
 
-// Starlight 预备级:单元 slug -> 全部课 id。仅用于迁移旧数据(那时只有预备级的完成记录)。
-//
-// ⚠️ store 不再自己去查教材数据:两册教材加起来近 1MB 源码,而 store 被几乎每个页面
-// 引用 —— 在 store 里 import 课程数据等于把课程数据塞进首屏 chunk(实测 +125KB gzip)。
-// 运行时需要的课表由页面传进来(见 markPreviewDone / markLessonDone 的参数)。
-const lessonsOf = (unitId: string) => starlightModules.find((m) => m.slug === unitId)?.lessons ?? []
+// Starlight 预备级：单元 slug → 全部课 id，只用于迁移旧数据。
+// ⚠️ store 被几乎每个页面静态引用：这里只读轻量索引（21KB），
+// 绝不 import 整套教材（单词/句子/题目），否则会塞进首屏 chunk（实测 +125KB gzip）。
 
 export interface WrongWord {
   en: string
@@ -351,8 +349,7 @@ export const useCourseStore = create<CourseStore>()(
         // ⚠️ 幂等修复：此前无论有无该字段都重算，导致：
         //   ① parseBackup 对同版本备份也跑 migrate → 故事通关被清空、第一册单元被误挪进 stories；
         //   ② 连续恢复两次结果不同。现在字段已存在就原样保留，二者都不再发生。
-        const starlightUnitIds =
-          MODULE_LIST.find((m) => m.id === 'starlight')?.items.map((it) => it.id) ?? []
+        const starlightUnitIds = Object.keys(STARLIGHT_LESSON_IDS)
         const rawPreviews: string[] = Array.isArray(s.completedPreviews) ? s.completedPreviews : []
         const hasStoriesField = Array.isArray((s as { completedStories?: unknown }).completedStories)
         const completedPreviews = hasStoriesField
@@ -365,11 +362,11 @@ export const useCourseStore = create<CourseStore>()(
         const rawLessonCompleted = (s.lessonCompleted ?? {}) as Record<string, number[]>
         const lessonCompleted: Record<string, number[]> = { ...rawLessonCompleted }
         for (const slug of completedPreviews) {
-          const lessons = lessonsOf(slug)
+          const lessons = STARLIGHT_LESSON_IDS[slug] ?? []
           if (lessons.length === 0) continue
           const prev = lessonCompleted[slug] ?? []
           if (prev.length >= lessons.length) continue
-          lessonCompleted[slug] = [...new Set([...prev, ...lessons.map((l) => l.id)])]
+          lessonCompleted[slug] = [...new Set([...prev, ...lessons])]
         }
         // v9:补孩子档案。旧数据没有这个字段 ⇒ 给默认档案（name 为空串，
         // 首启会提示孩子填昵称）。规范化逻辑与 normalizeProfile 共用一份，

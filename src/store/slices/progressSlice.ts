@@ -29,7 +29,7 @@ export const createProgressSlice: SliceCreator<ProgressSlice> = (set) => ({
 
   markPreviewDone: (slug, lessonIds) =>
     set((s) => {
-      const lessons = lessonIds ?? lessonsOf(slug).map((l) => l.id)
+      const lessons = lessonIds ?? lessonsOf(slug)
       const completedPreviews = s.completedPreviews.includes(slug)
         ? s.completedPreviews
         : [...s.completedPreviews, slug]

@@ -1,10 +1,14 @@
 // 工作台「继续学」数据门面。
 //
-// ⚠️ 本文件只在首页入口按需 import 课程数据；学科注册表 subjects.ts 保持零数据依赖。
-// 取的是「该学科/册次的第一节未完成课」，与 TodayTasks 的新课口径一致：
-// 稳定顺序、不做智能推荐 —— 孩子需要可预期的「下一课」。
+// ⚠️ 预备级 / 语文 / 英语 3A 只读轻量索引 lessonIndex.ts（生成文件，21KB），
+// 不再 await import 整套教材（三套合计 235KB）——首页只为显示三个「继续学」标签，
+// 没必要把单词、句子、题目都下载下来。索引与教材的一致性由 lessonIndex.test.ts 守护。
+//
+// 第一册例外：它的课目录来自 431KB 的 starlightSeriesData，并入索引会把首页
+// 首屏撑大；维持动态 import，只在实际选中第一册时才下载。
 
 import type { StarlightLevel } from './starlightSeries'
+import { STARLIGHT_LESSONS, CHINESE_LESSONS, ENG3A_LESSONS } from './lessonIndex'
 
 export interface NextLesson {
   label: string
@@ -16,7 +20,6 @@ export async function nextLessonOfStarlight(
   lessonCompleted: Record<string, number[]>,
 ): Promise<NextLesson | undefined> {
   if (level === 'starlight1') {
-    // 第一册数据体积大，动态 import，不进首屏 chunk（与 TodayTasks 同策略）
     const { modulesOfLevel } = await import('./starlightSeriesData')
     const found = modulesOfLevel('starlight1')
       .flatMap((m) => m.lessons.map((l) => ({ m, l })))
@@ -25,31 +28,18 @@ export async function nextLessonOfStarlight(
       ? { label: `Lesson ${found.l.id} · ${found.l.title}`, path: `/preview/${found.m.slug}/${found.l.id}` }
       : undefined
   }
-  const { modules } = await import('./starlight')
-  const found = modules
-    .flatMap((m) => m.lessons.map((l) => ({ m, l })))
-    .find(({ m, l }) => !(lessonCompleted[m.slug] ?? []).includes(l.id))
-  return found
-    ? { label: `Lesson ${found.l.id} · ${found.l.title}`, path: `/preview/${found.m.slug}/${found.l.id}` }
-    : undefined
+  const found = STARLIGHT_LESSONS.find(
+    (r) => !(lessonCompleted[r.unitSlug] ?? []).includes(r.lessonId),
+  )
+  return found ? { label: found.label, path: found.path } : undefined
 }
 
 export async function nextLessonOfChinese(completed: string[]): Promise<NextLesson | undefined> {
-  const { chineseUnits } = await import('./chinese')
-  const found = chineseUnits
-    .flatMap((u) => u.lessons.map((l) => ({ u, l })))
-    .find(({ l }) => !completed.includes(l.slug))
-  return found
-    ? { label: `${found.u.title} · ${found.l.title}`, path: `/chinese/${found.u.slug}/${found.l.slug}` }
-    : undefined
+  const found = CHINESE_LESSONS.find((r) => !completed.includes(r.lessonSlug!))
+  return found ? { label: found.label, path: found.path } : undefined
 }
 
 export async function nextLessonOfEng3a(completed: string[]): Promise<NextLesson | undefined> {
-  const { eng3aUnits } = await import('./eng3a')
-  const found = eng3aUnits
-    .flatMap((u) => u.lessons.map((l) => ({ u, l })))
-    .find(({ l }) => !completed.includes(l.slug))
-  return found
-    ? { label: `${found.u.title} · 第 ${found.l.id} 课 ${found.l.title}`, path: `/eng3a/${found.u.slug}/${found.l.slug}` }
-    : undefined
+  const found = ENG3A_LESSONS.find((r) => !completed.includes(r.lessonSlug!))
+  return found ? { label: found.label, path: found.path } : undefined
 }

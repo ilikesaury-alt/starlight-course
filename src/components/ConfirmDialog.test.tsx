@@ -19,8 +19,14 @@ const setup = (overrides: Partial<React.ComponentProps<typeof ConfirmDialog>> = 
     onCancel,
     ...overrides,
   }
-  const { container } = render(<ConfirmDialog {...props} />)
-  return { container, onConfirm, onCancel }
+  const view = render(<ConfirmDialog {...props} />)
+  return {
+    container: view.container,
+    rerender: (next: Partial<React.ComponentProps<typeof ConfirmDialog>>) =>
+      view.rerender(<ConfirmDialog {...props} {...next} />),
+    onConfirm,
+    onCancel,
+  }
 }
 
 describe('ConfirmDialog 确认分流', () => {
@@ -68,5 +74,40 @@ describe('ConfirmDialog 确认分流', () => {
     const dialog = container.querySelector('[role="dialog"]') as HTMLElement
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(dialog.getAttribute('aria-label')).toBe('确认重置全部数据？')
+  })
+})
+
+describe('ConfirmDialog 键盘与焦点', () => {
+  it('Escape 只取消，绝不确认', () => {
+    const { onConfirm, onCancel } = setup()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('打开时焦点进入弹层（取消按钮），不是留在背后的触发按钮', () => {
+    setup()
+    const cancel = screen.getByRole('button', { name: '先不啦' })
+    expect(document.activeElement).toBe(cancel)
+  })
+
+  it('Tab 从最后一个按钮回到第一个，焦点不会跑到弹层背后', () => {
+    setup()
+    const cancel = screen.getByRole('button', { name: '先不啦' })
+    const confirm = screen.getByRole('button', { name: '好的' })
+    confirm.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(cancel)
+  })
+
+  it('关闭后焦点归还触发者（键盘用户不会丢失位置）', () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const { rerender } = setup()
+    expect(document.activeElement).not.toBe(trigger)
+    rerender({ open: false })
+    expect(document.activeElement).toBe(trigger)
+    trigger.remove()
   })
 })

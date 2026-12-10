@@ -16,9 +16,11 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCourseStore } from '@/store/useCourseStore'
 import { useHomeLevel } from '@/hooks/useHomeLevel'
-import { modules as starlightModules } from '@/data/starlight'
-import { chineseUnits } from '@/data/chinese'
-import { eng3aUnits } from '@/data/eng3a'
+import {
+  STARLIGHT_LESSONS,
+  CHINESE_LESSONS,
+  ENG3A_LESSONS,
+} from '@/data/lessonIndex'
 import {
   DAILY_REVIEW_CAP,
   countReviewedToday,
@@ -98,29 +100,25 @@ export default function TodayTasks() {
       lessonTo = sl1Next.to
     }
   } else {
-    const slNext = starlightModules
-      .flatMap((m) => m.lessons.map((l) => ({ m, l })))
-      .find(({ m, l }) => !(lessonCompleted[m.slug] ?? []).includes(l.id))
+    const slNext = STARLIGHT_LESSONS.find(
+      (r) => !(lessonCompleted[r.unitSlug] ?? []).includes(r.lessonId),
+    )
     if (slNext) {
-      lessonTitle = `Lesson ${slNext.l.id} · ${slNext.l.title}`
-      lessonTo = `/preview/${slNext.m.slug}/${slNext.l.id}`
+      lessonTitle = slNext.label
+      lessonTo = slNext.path
     }
   }
   if (!lessonTo && todayDue === 0) {
     // Starlight 学完了就退到语文
-    const cnNext = chineseUnits
-      .flatMap((u) => u.lessons.map((l) => ({ u, l })))
-      .find(({ l }) => !completedChinese.includes(l.slug))
+    const cnNext = CHINESE_LESSONS.find((r) => !completedChinese.includes(r.lessonSlug!))
     if (cnNext) {
-      lessonTitle = `${cnNext.u.title} · ${cnNext.l.title}`
-      lessonTo = `/chinese/${cnNext.u.slug}/${cnNext.l.slug}`
+      lessonTitle = cnNext.label
+      lessonTo = cnNext.path
     } else {
-      const enNext = eng3aUnits
-        .flatMap((u) => u.lessons.map((l) => ({ u, l })))
-        .find(({ l }) => !completedEng3a.includes(l.slug))
+      const enNext = ENG3A_LESSONS.find((r) => !completedEng3a.includes(r.lessonSlug!))
       if (enNext) {
-        lessonTitle = `${enNext.u.title} · 第 ${enNext.l.id} 课 ${enNext.l.title}`
-        lessonTo = `/eng3a/${enNext.u.slug}/${enNext.l.slug}`
+        lessonTitle = enNext.label
+        lessonTo = enNext.path
       }
     }
   }
