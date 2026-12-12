@@ -488,6 +488,9 @@ class EduGame {
       });
     };
 
+    // 自由拼装：任何音块都能填进下一个空槽，填满后提交才判对错。
+    // 过程中不给对错反馈——否则孩子挨个点、能填进去的就是对的，纯试错爆破不用思考。
+    // 槽位可点回退，方便自己调整顺序（真正的"搭积木排序"）。
     const renderSegs = () => {
       segs.innerHTML = '';
       candidates.forEach((c, idx) => {
@@ -495,19 +498,11 @@ class EduGame {
         if (used.has(idx)) b.classList.add('is-used');
         b.onclick = () => {
           if (used.has(idx)) return; // 已用块不可再点
-          const needed = answerSegs[placed.length];
-          // 按位置判定：只收"下一个所需音块"，且同一候选块不能重复用
-          if (needed && String(needed.text).toLowerCase() === String(c.text).toLowerCase()) {
-            used.add(idx);
-            placed.push(idx);
-            renderSlots();
-            renderSegs();
-          } else {
-            // 点错不惩罚，只给一次轻抖提示
-            b.classList.remove('shake');
-            void b.offsetWidth;
-            b.classList.add('shake');
-          }
+          if (placed.length >= answerSegs.length) return; // 槽位已满，先移除再换
+          used.add(idx);
+          placed.push(idx);
+          renderSlots();
+          renderSegs();
         };
         segs.appendChild(b);
       });

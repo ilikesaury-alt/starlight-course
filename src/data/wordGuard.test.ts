@@ -90,14 +90,18 @@ describe('buildRound · 四种题型', () => {
     expect(listen!.speak).toBe(listen!.en)
   })
 
-  it('自然拼读题的音数用 sounds 求和，提示含分段字母', () => {
+  it('自然拼读题只给音数，绝不泄露答案字母（防止照抄）', () => {
     const qs = buildRound([{ en: 'cake', zh: '蛋糕', emoji: '🍰' }, ...pool], 11, 40, 'g6')
     const cake = qs.find((q) => q.type === 'phonics' && q.en === 'cake')
     if (cake) {
       const soundCount = phonemeSegments('cake').reduce((n, s) => n + s.sounds, 0)
       expect(soundCount).toBe(3) // cake 是 3 个音，不是 4 个字母
-      expect(cake.tip).toContain(`${soundCount} 个音`)
-      expect(cake.tip).toContain('·')
+      // 提示只说积木数（=segments.length），且与槽位数一致；绝不泄露字母
+      const blocks = phonemeSegments('cake').length
+      expect(cake.tip).toContain(`${blocks} 块积木`)
+      // 关键：tip 不能出现 C·A·T 这类分段字母，否则孩子照抄即可，拼读训练失效
+      expect(cake.tip).not.toContain('·')
+      expect(cake.tip!.toUpperCase()).not.toContain('CAKE')
     }
   })
 

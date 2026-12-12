@@ -52,15 +52,14 @@ async function seed(page: import('@playwright/test').Page, grade = 'g6', viewMod
  * 拼读题（音块）作答：从 .q-tip 的「👂 N 个音：C · A · T」解析出正确音块序列，
  * 依次点击对应 .q-seg，再提交。仅用于清掉当前题继续找目标题型，不单独断言对错。
  */
+// 自由拼装模式：点前 N 个未用音块填满槽位再提交。
+// tip 不再泄露答案字母，e2e 也不能从 tip 解析答案——盲点即可（对错不影响回流断言）。
 async function answerBlocks(frame: import('@playwright/test').FrameLocator): Promise<boolean> {
   if (!(await frame.locator('.q-seg').count())) return false
-  const tip = await frame.locator('.q-tip').first().textContent().catch(() => '') || ''
-  const hint = tip.split('：').pop() || ''
-  const blocks = hint.split('·').map((s) => s.trim().toLowerCase()).filter(Boolean)
-  if (!blocks.length) return false
-  for (const text of blocks) {
-    const seg = frame.locator('.q-seg:not(.is-used)').filter({ hasText: new RegExp(`^${text}$`, 'i') }).first()
-    if (!(await seg.count())) return false
+  const slotCount = await frame.locator('.q-slot').count()
+  for (let i = 0; i < slotCount; i++) {
+    const seg = frame.locator('.q-seg:not(.is-used)').first()
+    if (!(await seg.count())) break
     await seg.click({ timeout: 1500, force: true }).catch(() => {})
   }
   await frame.locator('.q-btn').first().click({ timeout: 1500, force: true }).catch(() => {})
@@ -303,12 +302,13 @@ test.describe('单词守卫战 5.0', () => {
     expect(slotCount).toBeGreaterThan(0)
     expect(segCount).toBeGreaterThan(slotCount) // 有干扰块
 
-    // 按音数提示依次点选，槽位逐个亮起
+    // 提示只说"N 块积木"，绝不泄露答案字母——这是防照抄的核心契约
     const tip = await frame.locator('.q-tip').first().textContent() || ''
-    const blocks = (tip.split('：').pop() || '').split('·').map((s) => s.trim().toLowerCase()).filter(Boolean)
-    expect(blocks).toHaveLength(slotCount)
-    for (let i = 0; i < blocks.length; i++) {
-      const seg = frame.locator('.q-seg:not(.is-used)').filter({ hasText: new RegExp(`^${blocks[i]}$`, 'i') }).first()
+    expect(tip).toContain(`${slotCount} 块积木`)
+    expect(tip).not.toContain('·')
+    // 自由拼装：盲点任意候选块都能填进槽位（不再靠"能点进去"试答案），槽位逐个亮起
+    for (let i = 0; i < slotCount; i++) {
+      const seg = frame.locator('.q-seg:not(.is-used)').first()
       await seg.click({ timeout: 1500, force: true })
       await expect(frame.locator('.q-slot.is-filled')).toHaveCount(i + 1)
     }

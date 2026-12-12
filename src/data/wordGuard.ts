@@ -5,7 +5,7 @@
 
 import { getModule, modules, type Word } from './starlight'
 import { eng3aUnits, collectEngUnitWords, getEngUnit, type EngWord } from './eng3a'
-import { phonemeSegments, phonicsHint } from './phonics'
+import { phonemeSegments } from './phonics'
 import { STARLIGHT_FRAMES, framesOfLesson, type SentenceFrame } from './sentenceFrame'
 import type { GradeId } from './grades'
 import { gradeAtLeast } from './grades'
@@ -299,15 +299,17 @@ export function buildRound(
       }
     }
 
-    // 自然拼读：音数（sounds 求和）+ 分段提示
+    // 自然拼读：只给"几块积木"，绝不显示字母/分段提示——一旦写出 C·A·T，
+    // 孩子照着抄即可，拼读训练彻底失效（对齐听写页「先数音、不给字母」口径）。
+    // 提示数必须与槽位数（segments.length）一致，否则孩子数 "9 个音" 却只有 7 格会困惑；
+    // 真正的"音数 ≠ 积木数"留给听写页去教，这里教的是"从混池挑块、按序拼词"。
     if (type === 'phonics') {
       const segs = phonemeSegments(word.en)
       const soundCount = segs.reduce((sum, s) => sum + s.sounds, 0)
-      const hint = phonicsHint(word.en) || word.en.toUpperCase()
       return {
         en: word.en, zh: word.zh, emoji: word.emoji,
         options: options.map((o) => o.en), answer, type: 'phonics',
-        tip: `👂 ${soundCount} 个音：${hint}`,
+        tip: `🧩 这个词要拼 ${segs.length} 块积木`,
         // 把音块随题目传给 iframe：孩子点选音块拼接，不用键盘。
         // 音素口径以 phonics.ts 为唯一真源，iframe 不移植第二份规则。
         phonicsMode: 'blocks',
